@@ -7,44 +7,55 @@ import { ArrowRight } from "lucide-react";
 import { errorMessage, message, type Locale } from "@/lib/locale";
 import type { StayRequest } from "@/modules/catalog/settings";
 
-export function HoldForm({ locale, intent, amount }: { locale: Locale; intent: StayRequest & { roomId: string }; amount: number }) {
+export function HoldForm({ locale, intent, amount, disabled, onConflict }: {
+  locale: Locale; intent: StayRequest & { roomId: string }; amount: number; disabled: boolean; onConflict: (code: string) => void;
+}) {
   const t = (vi: string, en: string) => message(locale, vi, en);
   const router = useRouter();
   const retry = useRef<{ key: string; body: string }>(null);
+  const submitting = useRef(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [canReload, setCanReload] = useState(false);
+  const [issue, setIssue] = useState<{ key: string; code: string }>();
+  const currentKey = JSON.stringify([intent, amount]);
+  const error = issue?.key === currentKey ? errorMessage(locale, issue.code) : "";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (submitting.current || disabled) return;
     const fields = new FormData(event.currentTarget);
     const body = JSON.stringify({
       ...intent, name: fields.get("name"), phone: fields.get("phone"),
+      recoveryEmail: fields.get("email") || undefined,
       expectedAmount: amount, acceptedPolicy: fields.get("policy") === "on",
     });
     if (retry.current?.body !== body) retry.current = { key: crypto.randomUUID(), body };
+    submitting.current = true;
     setPending(true);
-    setError("");
-    setCanReload(false);
+    setIssue(undefined);
+    let redirecting = false;
     try {
       const response = await fetch("/api/bookings", {
         method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": retry.current.key }, body,
       });
       const data = await response.json() as { id?: string; code?: string };
       if (response.ok && data.id) {
+        redirecting = true;
         router.push("/" + locale + "/checkout?id=" + data.id);
         return;
       }
-      setError(errorMessage(locale, data.code ?? ""));
-      setCanReload(data.code === "QUOTE_CHANGED" || data.code === "ROOM_UNAVAILABLE");
+      setIssue({ key: currentKey, code: data.code ?? "" });
+      if (data.code === "QUOTE_CHANGED" || data.code === "ROOM_UNAVAILABLE") onConflict(data.code);
     } catch {
-      setError(errorMessage(locale, ""));
+      setIssue({ key: currentKey, code: "NETWORK" });
+    } finally {
+      if (!redirecting) {
+        submitting.current = false;
+        setPending(false);
+      }
     }
-    setPending(false);
   }
 
-  return <form className="stack-form" onSubmit={submit} method="post">
+  return <form className="stack-form" onSubmit={submit} method="post" aria-busy={pending}>
     <h2>{t("Thông tin người đặt", "Your details")}</h2>
     <p className="muted">{t("Bản xem thử. Vui lòng dùng thông tin thử nghiệm.", "Preview. Please use test details.")}</p>
     <label>{t("Họ và tên", "Full name")}<input name="name" autoComplete="name" required minLength={2} maxLength={100} /></label>
@@ -55,7 +66,6 @@ export function HoldForm({ locale, intent, amount }: { locale: Locale; intent: S
       </label>
     </div>
     {error && <p role="alert" className="notice">{error}</p>}
-    {canReload && <button type="button" className="text-link" onClick={() => { setError(""); setCanReload(false); router.refresh(); }}>{t("Cập nhật báo giá", "Refresh quote")}</button>}
-    <button className="button" disabled={pending} type="submit">{pending ? t("Đang giữ phòng…", "Placing your hold…") : t("Giữ phòng", "Hold this room")} <ArrowRight size={16} aria-hidden /></button>
+    <button className="button" disabled={pending || disabled} type="submit">{pending ? t("Đang giữ phòng…", "Placing your hold…") : t("Giữ phòng", "Hold this room")} <ArrowRight size={16} aria-hidden /></button>
   </form>;
 }

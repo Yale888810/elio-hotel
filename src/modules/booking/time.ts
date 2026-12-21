@@ -46,6 +46,6 @@ export function holdDeadline(now: Date, startAt: Date) {
 
 export function timeLabel(value: Date | string, locale: string) {
   return new Intl.DateTimeFormat(locale === "vi" ? "vi-VN" : "en-GB", {
-    timeZone: HOTEL_ZONE, dateStyle: "medium", timeStyle: "short", hourCycle: "h23",
+    timeZone: HOTEL_ZONE, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).format(new Date(value));
 }

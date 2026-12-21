@@ -2,18 +2,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { MobileBook } from "@/components/mobile-book";
-import { defaultStay, durationText, StayForm } from "@/components/stay-form";
+import { StaySearch } from "@/components/stay-search";
 import { localeFrom, message, type Query } from "@/lib/locale";
-import { stayInput } from "@/modules/booking/input";
+import { searchStay } from "@/modules/booking/search";
 import { hotelPackages, roomTypes } from "@/modules/catalog/catalog";
-import { money } from "@/modules/pricing/pricing";
 
 export default async function Home({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<Query> }) {
   const locale = localeFrom((await params).locale);
   const [configs, types] = await Promise.all([hotelPackages(), roomTypes()]);
   const t = (vi: string, en: string) => message(locale, vi, en);
   const base = "/" + locale;
-  const requested = stayInput.safeParse(await searchParams);
+  const initial = await searchStay(await searchParams, configs);
   return <>
     <section className="hero outer">
       <Image src="/images/hero.webp" alt="" fill priority sizes="100vw" className="hero-image" />
@@ -26,34 +25,7 @@ export default async function Home({ params, searchParams }: { params: Promise<{
       </div>
       <p className="hero-caption">{t("Hình minh họa · Bản xem thử", "Concept image · Preview")}</p>
     </section>
-    <section className="booking-dock content" id="dat-phong" aria-label={t("Chọn thời gian lưu trú", "Choose your stay")}>
-      <StayForm locale={locale} configs={configs} stay={requested.success ? requested.data : defaultStay(configs)} action={base + "/rooms"} />
-      <p className="timezone">{t("Giờ lưu trú theo giờ Việt Nam", "Stay times are shown in Vietnam time")} · GMT+7</p>
-    </section>
-    <section className="content rooms-editorial" aria-labelledby="rooms-title">
-      <div className="section-heading">
-        <div><p className="eyebrow eyebrow-line">{t("Phòng nghỉ", "The rooms")}</p>
-          <h2 id="rooms-title">{t("Không gian lưu trú", "Spaces to stay")}</h2></div>
-        <Link className="text-link" href={base + "/rooms"}>{t("Xem tất cả phòng", "View all rooms")} <ArrowUpRight size={16} aria-hidden /></Link>
-      </div>
-      <div className="editorial-grid">
-        {types.map((type) => <article className="editorial-room" key={type.id}>
-          <div className="editorial-photo">
-            <Image src={type.slug === "serein" ? "/images/serein.webp" : "/images/lumiere.webp"} alt="" fill sizes="(max-width: 650px) 95vw, 47vw" />
-            <span>{t("Hình minh họa", "Concept image")}</span>
-          </div>
-          <div className="editorial-desc">
-            <div><p className="eyebrow">{type.slug === "serein" ? t("Hạng phòng nhỏ", "Small room category") : t("Hạng phòng lớn", "Large room category")}</p><h3>{type.name}</h3></div>
-            <dl className="editorial-rates">
-              {configs.map((config) => {
-                const rate = type.rates.find((item) => item.package === config.code);
-                return rate && <div key={config.code}><dt>{durationText(config.durationMinutes, locale)}</dt><dd>{money(rate.amount, locale)}</dd></div>;
-              })}
-            </dl>
-          </div>
-        </article>)}
-      </div>
-    </section>
+    <StaySearch locale={locale} configs={configs} initial={initial} mode="home" categories={types.map(({ slug, name }) => ({ slug, name }))} />
     <section className="stay-guide outer">
       <div className="content">
         <p className="eyebrow eyebrow-line">{t("Hướng dẫn", "Stay guide")}</p>

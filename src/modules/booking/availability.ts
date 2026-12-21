@@ -59,6 +59,7 @@ export async function availability(request: StayRequest, now = new Date()) {
     },
   });
   return {
+    serverNow: now.toISOString(),
     startAt: window.startAt.toISOString(),
     endAt: window.endAt.toISOString(),
     rooms: rooms.map(({ id, slug, code, roomType, occupancies }) => {

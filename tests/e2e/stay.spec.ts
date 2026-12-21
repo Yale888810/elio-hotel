@@ -23,7 +23,7 @@ test.afterAll(async () => {
   await database.$disconnect();
 });
 
-for (const width of [360, 390, 768, 1440]) {
+for (const width of [360, 390, 768, 1440, 1920]) {
   test("homepage layout and keyboard at " + width + "px", async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     const response = await page.goto("/vi");
@@ -52,11 +52,12 @@ test("mobile search and language change preserve the dates and package", async (
   await page.goto("/vi");
   await page.getByLabel("Ngày nhận phòng").fill(date);
   await page.getByLabel("Giờ nhận phòng").selectOption("21:30");
-  await page.getByLabel("Thời lượng").selectOption("FULL");
+  await page.getByRole("radio", { name: "24 giờ" }).check();
+  await expect(page).toHaveURL(/package=FULL/);
   await page.getByRole("link", { name: "English", exact: true }).click();
   await expect(page.getByLabel("Arrival date")).toHaveValue(date);
   await expect(page.getByLabel("Arrival time")).toHaveValue("21:30");
-  await expect(page.getByLabel("Stay length")).toHaveValue("FULL");
+  await expect(page.getByRole("radio", { name: "24 hr" })).toBeChecked();
   await page.getByRole("link", { name: "Tiếng Việt", exact: true }).click();
   await page.getByRole("button", { name: "Xem phòng trống" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tìm phòng nghỉ");
@@ -66,7 +67,7 @@ test("mobile search and language change preserve the dates and package", async (
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByLabel("Arrival date")).toHaveValue(date);
   await expect(page.getByLabel("Arrival time")).toHaveValue("21:30");
-  await expect(page.getByLabel("Stay length")).toHaveValue("FULL");
+  await expect(page.getByRole("radio", { name: "24 hr" })).toBeChecked();
 });
 
 test("quotes, hold, private access, network recovery, mock payment and staff calendar", async ({ page, browser, request }) => {
@@ -134,4 +135,91 @@ test("quotes, hold, private access, network recovery, mock payment and staff cal
   await database.staffSession.updateMany({ where: { staff: { username: owner } }, data: { expiresAt: new Date(0) } });
   await page.reload();
   await expect(page.getByRole("button", { name: "Đăng nhập" })).toBeVisible();
+});
+
+test("changes duration without navigation, ignores delayed responses and synchronizes two guests", async ({ page, browser, request }, info) => {
+  const day = localParts(new Date(Date.now() + 49 * DAY)).date;
+  const params = new URLSearchParams({ date: day, time: "06:30", package: "SHORT" });
+  const follow = await browser.newContext({ baseURL: "http://localhost:3105" });
+  const second = await follow.newPage();
+  const startAt = new Date(day + "T14:00:00+07:00");
+  const endAt = new Date(day + "T15:00:00+07:00");
+  const block = await database.occupancy.create({ data: {
+    roomId: "room-101", kind: "MAINTENANCE", startAt, endAt, blockedTo: endAt,
+  } });
+  let held: string | undefined;
+  try {
+    let navigations = 0;
+    await page.goto("/vi/rooms?" + params);
+    page.on("request", (req) => { if (req.isNavigationRequest() && req.frame() === page.mainFrame()) navigations++; });
+    const row = page.locator('[data-room="101"]');
+    await expect(row).toContainText("275.000");
+    await expect(row).toContainText("11:30");
+    await expect(page.locator('[data-room="201"]')).toContainText("325.000");
+    await page.screenshot({ path: info.outputPath("rooms-before.png"), fullPage: true });
+    await page.route("**/api/availability?*", async (route) => {
+      if (new URL(route.request().url()).searchParams.get("package") === "SHORT") {
+        await new Promise((resolve) => setTimeout(resolve, 650));
+      }
+      await route.continue().catch(() => undefined);
+    });
+    const mark = Date.now();
+    await page.getByRole("radio", { name: "24 giờ" }).check();
+    await expect(row).toContainText("550.000");
+    await expect(row).toContainText("06:30");
+    await expect(row).toContainText("Chưa trống");
+    await expect(row.getByRole("link", { name: "Chọn phòng" })).toHaveCount(0);
+    const larger = page.locator('[data-room="201"]');
+    await expect(larger).toContainText("650.000");
+    await expect(larger.getByRole("link", { name: "Chọn phòng" })).toHaveAttribute("href", /package=FULL/);
+    const packageMs = Date.now() - mark;
+    await page.getByRole("radio", { name: "5 giờ" }).check();
+    await page.getByRole("radio", { name: "24 giờ" }).check();
+    await expect(larger.getByRole("link", { name: "Chọn phòng" })).toHaveAttribute("href", /package=FULL/);
+    expect(navigations).toBe(0);
+    await page.screenshot({ path: info.outputPath("rooms-after.png"), fullPage: true });
+    await larger.getByRole("link", { name: "Chọn phòng" }).click();
+    await expect(page.getByRole("region", { name: "Chi tiết lưu trú" })).toContainText("650.000");
+    await page.getByLabel("Họ và tên").fill("Khách minh họa");
+    await page.getByLabel("Số điện thoại").fill("+84901250081");
+    await page.getByRole("button", { name: "Chỉnh thời gian" }).click();
+    await page.getByRole("radio", { name: "5 giờ" }).check();
+    await expect(page.getByRole("region", { name: "Chi tiết lưu trú" })).toContainText("325.000");
+    await expect(page.getByLabel("Họ và tên")).toHaveValue("Khách minh họa");
+    await expect(page.getByLabel("Số điện thoại")).toHaveValue("+84901250081");
+    await page.screenshot({ path: info.outputPath("review-stay.png"), fullPage: true });
+
+    await second.goto("/vi/rooms?" + params);
+    const other = second.locator('[data-room="102"]');
+    await expect(other.getByRole("link", { name: "Chọn phòng" })).toBeVisible();
+    const origin = "http://localhost:3105";
+    const response = await request.post("/api/bookings", {
+      headers: { Origin: origin, "Idempotency-Key": randomUUID() },
+      data: { date: day, time: "06:30", package: "SHORT", roomId: "room-102",
+        name: "Khách minh họa", phone, expectedAmount: 275_000, acceptedPolicy: true },
+    });
+    expect(response.status()).toBe(201);
+    held = (await response.json()).id;
+    const heldAt = Date.now();
+    await expect(other).toContainText("Chưa trống", { timeout: 7000 });
+    const propagationMs = Date.now() - heldAt;
+    await database.booking.update({ where: { id: held }, data: { holdExpiresAt: new Date() } });
+    const expiredAt = Date.now();
+    await expect(other.getByRole("link", { name: "Chọn phòng" })).toBeVisible({ timeout: 7000 });
+    const expiryMs = Date.now() - expiredAt;
+    await second.route("**/api/availability?*", (route) => route.abort());
+    await second.getByRole("radio", { name: "24 giờ" }).check();
+    await expect(second.getByRole("status")).toContainText("Mất kết nối");
+    await expect(other.getByRole("link", { name: "Chọn phòng" })).toHaveCount(0);
+    await second.unroute("**/api/availability?*");
+    await second.getByRole("button", { name: "Thử lại" }).click();
+    await expect(other.getByRole("link", { name: "Chọn phòng" })).toHaveAttribute("href", /package=FULL/);
+    const metrics = { packageMs, propagationMs, expiryMs, documentNavigationsDuringSelection: 0 };
+    await info.attach("availability-metrics", { body: JSON.stringify(metrics), contentType: "application/json" });
+    console.log("Availability metrics " + JSON.stringify(metrics));
+  } finally {
+    await follow.close();
+    await database.occupancy.delete({ where: { id: block.id } });
+    if (held) await database.occupancy.deleteMany({ where: { bookingId: held } });
+  }
 });

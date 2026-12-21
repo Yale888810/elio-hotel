@@ -230,3 +230,56 @@ button, input, select { font: inherit; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+/* Live booking */
+.page-heading h1 { font-size: clamp(2.9rem, 5vw, 4.65rem); }
+.stay-form { grid-template-columns: minmax(130px, 1fr) minmax(105px, .75fr) minmax(150px, 1.05fr) auto; }
+.stay-form > label:has(input[type=date]), .stay-form > label:has(select) { min-height: 48px; }
+.stay-packages { min-width: 0; margin: 0; padding: 0 8px; border: 0; }
+.stay-packages legend { color: var(--bronze); font-size: .72rem; font-weight: 600; padding: 0; }
+.stay-packages > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
+.stay-form .stay-package { position: relative; display: block; margin: 0; padding: 0; border: 0; }
+.stay-form .stay-package input { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.stay-form .stay-package span { display: grid; place-items: center; min-height: 44px; padding: 4px; border: 1px solid var(--line); white-space: nowrap; }
+.stay-package input:checked + span { background: #f1e2ca; border-color: #906c38; color: #302519; }
+.stay-package input:focus-visible + span { outline: 2px solid var(--bronze); outline-offset: 2px; }
+.search-feedback { display: flex; justify-content: space-between; gap: 7px 20px; flex-wrap: wrap; min-height: 47px; padding: 10px 4px 2px; color: var(--muted); font-size: .83rem; }
+.search-feedback p { margin: 0; }
+.search-feedback time { color: var(--black); font-weight: 700; }
+.search-feedback .text-link { margin-inline-start: 8px; }
+.live-results { scroll-margin: 16px; transition: opacity .18s ease; }
+.live-results.results-stale .room-list, .live-results.results-stale .editorial-grid { opacity: .62; }
+.editorial-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.editorial-room:nth-child(2) { margin-top: 0; }
+.stay-selected-price { margin: 0; font-size: 1.1rem; font-weight: 700; white-space: nowrap; }
+.room-row { grid-template-columns: minmax(95px,144px) minmax(0,1fr) minmax(100px,auto) 148px; min-height: 118px; }
+.room-thumbnail { position: relative; width: 100%; aspect-ratio: 1.55; overflow: hidden; background: #ede5d7; }
+.room-thumbnail img { object-fit: cover; }
+.room-price small { display: block; color: var(--muted); font-size: .72rem; white-space: normal; }
+.room-identity small { color: var(--muted); font-size: .64rem; }
+.choose-room { white-space: nowrap; }
+.room-detail-photo { max-width: 780px; margin: 0 0 24px; }
+.edit-stay-toggle { margin-bottom: 15px; min-height: 44px; }
+.review-summary { position: sticky; top: 25px; }
+.review-summary .notice .text-link { display: block; margin: 6px 0; }
+@media (max-width: 850px) {
+  .stay-form { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .stay-packages { grid-column: 1 / 2; }
+  .stay-form .stay-submit { grid-column: 2 / 3; white-space: normal; }
+}
+@media (max-width: 700px) {
+  .editorial-grid { grid-template-columns: 1fr; }
+  .room-row { grid-template-columns: 72px minmax(0,1fr) auto; gap: 10px; }
+  .room-row .choose-room { grid-column: 2 / -1; justify-self: stretch; }
+  .room-thumbnail { aspect-ratio: 1; align-self: start; }
+  .review-summary { position: static; }
+}
+@media (prefers-reduced-motion: reduce) { .live-results { transition: none; } }
+
+.stay-form label .local-date { position: relative; display: block; }
+.local-date input { color: transparent; min-height: 32px; }
+.local-date input::-webkit-datetime-edit { opacity: 0; }
+.local-date input:focus-visible { color: var(--black); }
+.local-date input:focus-visible::-webkit-datetime-edit { opacity: 1; }
+.local-date .date-value { position: absolute; inset: 50% auto auto 0; transform: translateY(-50%); color: var(--black); pointer-events: none; font: 400 14px "Be Vietnam Pro Variable", system-ui, sans-serif; }
+.local-date:has(input:focus-visible) .date-value { display: none; }
