@@ -1,0 +1,207 @@
+generator client {
+  provider = "prisma-client"
+  moduleFormat = "cjs"
+  output = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum PackageCode {
+  SHORT
+  FULL
+}
+
+enum RateKind {
+  BASE
+  WEEKEND
+  DATE
+}
+
+enum BookingStatus {
+  HELD
+  PAID
+  EXPIRED
+}
+
+enum OccupancyKind {
+  HOLD
+  BOOKING
+  MAINTENANCE
+}
+
+enum StaffRole {
+  OWNER
+  MANAGER
+  HOUSEKEEPING
+}
+
+model Branch {
+  id                    String      @id
+  name                  String
+  timezone              String      @default("Asia/Ho_Chi_Minh")
+  cleaningBufferMinutes Int
+  packages              StayPackage[]
+  roomTypes             RoomType[]
+  rooms                 Room[]
+  bookings              Booking[]
+
+  @@map("branches")
+}
+
+model StayPackage {
+  branchId          String      @map("branch_id")
+  code              PackageCode
+  durationMinutes   Int
+  stepMinutes       Int
+  firstStartMinute  Int
+  lastStartMinute   Int
+  branch            Branch      @relation(fields: [branchId], references: [id])
+
+  @@id([branchId, code])
+  @@map("stay_packages")
+}
+
+model RoomType {
+  id      String  @id
+  branchId String @map("branch_id")
+  slug    String
+  name    String
+  branch  Branch  @relation(fields: [branchId], references: [id])
+  rooms   Room[]
+  rates   RateRule[]
+
+  @@unique([branchId, slug])
+  @@map("room_types")
+}
+
+model Room {
+  id          String      @id
+  branchId    String      @map("branch_id")
+  roomTypeId  String      @map("room_type_id")
+  code        String
+  slug        String
+  enabled     Boolean     @default(true)
+  branch      Branch      @relation(fields: [branchId], references: [id])
+  roomType    RoomType    @relation(fields: [roomTypeId], references: [id])
+  occupancies Occupancy[]
+  bookings    Booking[]
+  images      RoomImage[]
+
+  @@unique([branchId, code])
+  @@unique([branchId, slug])
+  @@map("rooms")
+}
+
+model RoomImage {
+  id       String @id @default(uuid()) @db.Uuid
+  roomId   String @map("room_id")
+  path     String
+  position Int
+  cover    Boolean @default(false)
+  room     Room @relation(fields: [roomId], references: [id])
+
+  @@unique([roomId, position])
+  @@map("room_images")
+}
+
+model RateRule {
+  id         String      @id
+  roomTypeId String      @map("room_type_id")
+  package    PackageCode
+  kind       RateKind
+  date       DateTime?   @db.Date
+  amount     Int
+  roomType   RoomType    @relation(fields: [roomTypeId], references: [id])
+
+  @@index([roomTypeId, package])
+  @@map("rate_rules")
+}
+
+model Booking {
+  id              String        @id @default(uuid()) @db.Uuid
+  branchId        String        @map("branch_id")
+  roomId          String        @map("room_id")
+  package         PackageCode
+  startAt         DateTime      @db.Timestamptz(3)
+  endAt           DateTime      @db.Timestamptz(3)
+  amount          Int
+  currency        String        @default("VND")
+  status          BookingStatus @default(HELD)
+  holdExpiresAt   DateTime      @db.Timestamptz(3)
+  guestName       String
+  guestPhone      String
+  policyVersion   String
+  source          String        @default("WEB")
+  idempotencyKey  String        @unique @db.Uuid
+  requestHash     String
+  guestTokenHash  String
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  branch          Branch        @relation(fields: [branchId], references: [id])
+  room            Room          @relation(fields: [roomId], references: [id])
+  occupancy       Occupancy?
+  payments        PaymentAttempt[]
+
+  @@index([status, holdExpiresAt])
+  @@index([guestPhone, createdAt])
+  @@map("bookings")
+}
+
+model Occupancy {
+  id          String        @id @default(uuid()) @db.Uuid
+  roomId      String        @map("room_id")
+  bookingId   String?       @unique @map("booking_id") @db.Uuid
+  kind        OccupancyKind
+  startAt     DateTime      @map("start_at") @db.Timestamptz(3)
+  endAt       DateTime      @map("end_at") @db.Timestamptz(3)
+  blockedTo   DateTime      @map("blocked_to") @db.Timestamptz(3)
+  active      Boolean       @default(true)
+  room        Room          @relation(fields: [roomId], references: [id])
+  booking     Booking?      @relation(fields: [bookingId], references: [id])
+
+  @@index([roomId, active, startAt])
+  @@map("occupancies")
+}
+
+model PaymentAttempt {
+  id         String   @id @default(uuid()) @db.Uuid
+  bookingId  String   @map("booking_id") @db.Uuid
+  provider   String
+  reference  String   @unique
+  amount     Int
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  booking    Booking  @relation(fields: [bookingId], references: [id])
+
+  @@unique([bookingId, provider])
+  @@map("payment_attempts")
+}
+
+model Staff {
+  id           String         @id @default(uuid()) @db.Uuid
+  username     String         @unique
+  passwordHash String
+  role         StaffRole
+  enabled      Boolean        @default(true)
+  sessions     StaffSession[]
+
+  @@map("staff")
+}
+
+model StaffSession {
+  tokenHash String   @id
+  staffId   String   @map("staff_id") @db.Uuid
+  expiresAt DateTime @db.Timestamptz(3)
+  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("staff_sessions")
+}
+
+model LoginThrottle {
+  key      String   @id
+  attempts Int
+  resetAt  DateTime @db.Timestamptz(3)
+
+  @@map("login_throttles")
+}

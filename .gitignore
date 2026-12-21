@@ -1,0 +1,13 @@
+node_modules/
+.next/
+src/generated/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+playwright-report/
+test-results/
+.local/
+*.log
+*.dump
+*.zip
