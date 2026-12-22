@@ -13,7 +13,7 @@ Bản trên nhánh `release/next` dùng hai phòng và ba ca cố định. Xem [
 
 Review hàng đợi trong [booking-mail.ts](src/modules/mail/booking-mail.ts), nghiệp vụ lên lịch trong [jobs.ts](src/modules/mail/jobs.ts) và các ca tại [operations.test.ts](tests/integration/operations.test.ts). SMTP xử lý thử lại theo lease. Nếu máy dừng sau khi máy chủ mail đã chấp nhận thư, lần thử lại dùng cùng Message-ID. Cần nghiệm thu thư ở inbox trước khi mở bán. Khách vãng lai đổi thiết bị cần quy trình tra cứu đã xác minh hoặc đơn đã lưu vào tài khoản.
 
-Checkout Pancake đã có QR và thông báo báo có ở chế độ thử. Phần thu tiền thật chờ Pancake xác nhận nguồn báo có và QR Techcombank cho checkout ELIO. [Phạm vi và cách thử](docs/PANCAKE.md)
+Checkout Pancake đã có QR và thông báo báo có ở chế độ thử. Báo có 2.000đ từ QR cửa hàng Techcombank đã xuất hiện trong Open API. Tự xác nhận từng đơn live chờ kiểm chứng mã booking trong nội dung chuyển khoản hoặc QR theo đơn trên checkout ELIO. [Phạm vi và cách thử](docs/PANCAKE.md)
 
 ## Mốc tài khoản, chọn giờ và nhận phòng thủ công
 

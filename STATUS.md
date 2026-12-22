@@ -6,13 +6,13 @@
 - Worker ghi email khi giữ phòng, khi xác nhận thanh toán và khi quyền xem PIN có hiệu lực. Email dẫn về trang đơn đã xác thực. Ba mốc đã được kiểm tra bằng PostgreSQL test và bản `.eml` cục bộ. Khách đặt online trên bản public cần điền email.
 - Gmail SMTP của ELIO đã xác thực qua TLS trên máy Windows. Chủ khách sạn xác nhận thư kiểm tra đã vào hộp thư đến. Nghiệm thu email tự động từ đơn đặt phòng trên domain thật chờ máy chủ.
 - Cấu hình Compose có SMTP và khởi tạo catalog hai phòng trên VPS mới khi nhận đặt còn đóng. Đã kiểm tra cấu hình, build và smoke test bản production trên Windows. Chưa có VPS để triển khai qua VinaHost.
-- Pancake đã qua kịch bản QR theo đơn và báo có mô phỏng. Bản thật chờ dữ liệu QR động và nguồn báo có được Pancake xác nhận cho website ngoài Webcake. [Nghiệm thu và triển khai](deploy/RUNBOOK.md)
+- Pancake đã qua kịch bản QR theo đơn và báo có mô phỏng. QR cửa hàng Techcombank đã qua thử nhận 2.000đ thật và ELIO đọc được báo có qua Open API. Checkout live cần kiểm chứng cách ghép báo có với từng booking. [Nghiệm thu và triển khai](deploy/RUNBOOK.md)
 
 ## QR và đối soát Pancake trên localhost
 
 - Checkout thử tạo QR riêng theo mã đơn và số tiền, nhận báo có mô phỏng rồi tự cập nhật. Preview chạy ở cổng 3106 với database riêng.
 - Báo có sai được lưu để đối soát. Báo có gửi lặp chỉ ghi một lần. Sự kiện chỉnh đơn Pancake chỉ ghi nhật ký.
-- QR Techcombank thật chờ Pancake xác nhận hợp đồng API cho website riêng và cung cấp mẫu báo có. [Hướng dẫn thử](docs/PANCAKE.md)
+- Open API trả số tiền, mã giao dịch và nội dung của khoản 2.000đ. Trường `order` trống và nội dung mặc định của lượt thử chưa có mã booking ELIO. [Kết quả thử](docs/PANCAKE.md)
 
 ## Combo nhiều ca và bộ ảnh trang chủ
 

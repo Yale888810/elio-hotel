@@ -23,8 +23,14 @@ Môi trường thử chỉ chạy với ứng dụng local và PostgreSQL loopba
 
 ## API Pancake thật
 
-Lệnh `npm.cmd run pancake:check` dùng khóa riêng của shop có quyền đọc thông tin cửa hàng và lịch sử. Kết quả trên máy ELIO xác nhận shop VND và trả về 0 dòng lịch sử. Khóa nằm trong `.env` cục bộ. [Xác thực Pancake Open API](https://pos.pancake.vn/developers/api/authentication)
+Lệnh `npm.cmd run pancake:check` dùng khóa riêng của shop có quyền đọc thông tin cửa hàng và lịch sử. Khóa nằm trong `.env` cục bộ. [Xác thực Pancake Open API](https://pos.pancake.vn/developers/api/authentication)
 
-Pancake công bố QR tự động cho Webcake Storefront. Open API tài chính có endpoint đọc lịch sử nhưng ví dụ chỉ có mảng rỗng. Webhook `orders` được gửi khi tạo hoặc sửa đơn, kể cả thao tác nhân viên. Endpoint nhận sự kiện đơn hiện chỉ ghi nhật ký. [QR tự động trong Webcake](https://docs.pancake.biz/webcake/st-f6/st-p4/st-s1?lang=vi) · [Lịch sử giao dịch](https://pos.pancake.vn/developers/api/transaction) · [Webhook Open API](https://pos.pancake.vn/developers/api/webhooks)
+### Kiểm tra báo có Techcombank từ QR cửa hàng
 
-Để nghiệm thu thanh toán thật, cần Pancake cung cấp luồng tạo QR Techcombank có số tiền và mã riêng cho booking trên website ELIO cùng mẫu báo có từ ngân hàng. Mẫu cần có định danh giao dịch duy nhất, tài khoản QR, mã đối soát, số tiền VND, chiều giao dịch và thời điểm. Có thể dùng sandbox chính thức hoặc dữ liệu mẫu đã che thông tin. Nếu dùng webhook, cần thêm cách xác thực và thử gửi lặp. Nếu dùng API lịch sử, cần biết quy tắc phân trang và thời điểm giao dịch xuất hiện. Sau khi có tài liệu, kiểm tra nguồn dữ liệu rồi mới mở luồng thu tiền.
+Ngày 22/12/2026, chủ khách sạn chuyển 2.000đ từ app ngân hàng qua QR cửa hàng trong Pancake POS. `GET /payment_accounts/get_payment_histories` của shop trả HTTP 200. Lịch sử chuyển từ 0 sang 1 dòng. Dòng mới có `type: "techcombank"`, `amount: 2000`, `result_code: "0"` và `order: null`. Thời gian sau khi đổi sang giờ Việt Nam, tài khoản đối tác và nội dung chuyển khoản khớp biên lai. API trả `id`, `trans_id`, `date`, `partner_code` và `payment_content`. `trans_id` trả về khác mã giao dịch trên biên lai của ngân hàng gửi. [Lịch sử giao dịch Open API](https://pos.pancake.vn/developers/api/transaction)
+
+### Ghép khoản thu với đơn ELIO
+
+QR cửa hàng đã chứng minh đường báo có đến Open API. Mẫu giao dịch có nội dung chuyển khoản mặc định, nên chưa kiểm chứng được mã booking do ELIO đặt có đi qua `payment_content` nguyên vẹn hay không. Cần xác minh thêm cách đọc `result_code`, chiều giao dịch, tính duy nhất của mã giao dịch và phân trang trước khi dùng endpoint để xác nhận đơn tự động.
+
+Pancake hướng dẫn mở link thanh toán từ đơn POS để hiển thị QR theo đơn. Webcake cũng có luồng QR tự động. API công khai của ELIO hiện kiểm tra lịch sử và ghi nhật ký thay đổi đơn. Thông báo `orders` có thể đến từ thao tác chỉnh sửa của nhân viên. Việc mở thanh toán live trên website ELIO chờ kiểm chứng cách ghép từng báo có với đúng booking bằng mã chuyển khoản hoặc QR động do nhà cung cấp cấp. [Cấu hình thanh toán Pancake POS](https://docs.pancake.biz/pos/st-f2/st-p7/st-s2?lang=vi) · [Webhook Open API](https://pos.pancake.vn/developers/api/webhooks)
