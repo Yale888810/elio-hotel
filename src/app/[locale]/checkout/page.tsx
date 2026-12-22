@@ -26,8 +26,8 @@ export default async function Checkout({ params, searchParams }: {
   }
   const customer = booking ? await getCustomer() : null;
   return <div className="content page-space">
-    <div className="page-heading"><p className="eyebrow eyebrow-line">ELIO HOTEL</p><h1>{t("Lượt giữ phòng", "Your room hold")}</h1></div>
     {booking ? <CheckoutPanel locale={locale} initial={await guestView(booking)} /> : <>
+      <div className="page-heading"><p className="eyebrow eyebrow-line">ELIO HOTEL</p><h1>{t("Tra cứu đặt phòng", "Find your booking")}</h1></div>
       <p role="alert" className="notice">{t("Không tìm thấy lượt giữ trong phiên này. Hãy mở lại trên trình duyệt đã tạo lượt giữ.", "This hold is unavailable in this session. Reopen it in the browser used to place the hold.")}</p>
       <Link href={"/" + locale + "/rooms"} className="text-link">{t("Tìm phòng trống", "Find available rooms")}</Link>
     </>}

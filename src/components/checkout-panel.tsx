@@ -139,66 +139,71 @@ export function CheckoutPanel({ locale, initial }: { locale: Locale; initial: Gu
   const title = paid ? booking.simulatedPayment ? t("Đã xác nhận mô phỏng", "Mock payment confirmed") : t("Đã xác nhận đặt phòng", "Booking confirmed")
     : booking.status === "CANCELLED" ? t("Đã hủy", "Cancelled")
     : booking.status === "EXPIRED" ? t("Đã hết hạn", "Hold expired") : t("Đang giữ phòng", "Room held");
-  return <div className="checkout-layout">
-    <BookingDetails locale={locale} detail={booking} />
-    <section className="checkout-panel">
-      <h2 role="status">{title}</h2>
-      <p className="muted">{paid ? t("Mã đặt phòng", "Booking reference") : t("Mã lượt giữ", "Hold reference")} <code className="break-all">{booking.id}</code></p>
-      {booking.simulatedWebhook && <p className="notice">{t("Thanh toán mô phỏng bằng webhook SePay. Không chuyển tiền.", "SePay webhook simulation. Do not send money.")}</p>}
-      {active && <>
-        <p className="countdown" aria-label={t("Thời gian giữ còn lại", "Time remaining")}>{countdown}</p>
-        {remaining > 0 && booking.payment && <Transfer details={booking.payment} locale={locale} />}
-        {booking.mock && <><p className="notice">{t("Thanh toán mô phỏng trên localhost. Giao dịch này không thu tiền.", "Local payment simulation. No funds are collected.")}</p>
-          <button className="button" onClick={() => void command("/checkout")} disabled={pending || remaining === 0}>
-            {pending ? t("Đang xác nhận…", "Confirming…") : t("Mô phỏng đã thanh toán", "Simulate payment")}
-          </button></>}
-        {!booking.mock && !booking.payment && !booking.simulatedWebhook && <p className="notice">{booking.manual
-          ? t("Nhân viên xác nhận thanh toán sau khi đối soát. Vui lòng chờ hướng dẫn.", "Staff confirm payment after reconciliation. Please wait for instructions.")
-          : t("Chưa có kênh thanh toán cho lượt giữ này.", "Payment is unavailable for this hold.")}</p>}
-      </>}
-      {paid && <div className="notice access-card" role="status">{access ? <>
-        <span>{access.simulated ? t("Mã nhận phòng thử nghiệm", "Test check-in code") : t("Mã nhận phòng", "Check-in code")}</span>
-        <strong>{access.code}</strong>
-        <small>{t("Hết hiệu lực lúc", "Valid until")} {timeLabel(access.endsAt, locale)}</small>
-      </> : t("Nhận phòng với sự hỗ trợ của nhân viên.", "Staff will assist you during check-in.")}</div>}
-      {paid && !booking.cancellation && booking.stayStatus !== "CHECKED_OUT" && new Date(booking.endAt) > new Date(booking.serverNow) &&
-        <details className="checkout-tools">
-          <summary>{t("Gia hạn lưu trú", "Extend your stay")}</summary>
-          {booking.extension ? <>
-            <p>{t("Giữ phần gia hạn đến", "Extension held until")} {timeLabel(booking.extension.expiresAt, locale)} · {money(booking.extension.amount, locale)}</p>
-            {booking.extension.payment && <Transfer details={booking.extension.payment} locale={locale} />}
-            {booking.mock && <button className="button" disabled={pending} onClick={() => void command("/manage", { action: "mock-extension", id: booking.extension?.id })}>{t("Mô phỏng trả phần gia hạn", "Simulate paying for extension")}</button>}
-            {!booking.mock && !booking.extension.payment && <p>{t("Liên hệ nhân viên để đối soát phần gia hạn.", "Contact staff to settle this extension.")}</p>}
-            <button className="text-link" disabled={pending} onClick={() => void command("/manage", { action: "cancel-extension", id: booking.extension?.id })}>{t("Bỏ lượt giữ gia hạn", "Release extension hold")}</button>
-          </> : <>
-            <label>{t("Gói gia hạn", "Extension length")} <select value={extensionCode} onChange={(event) => {
-              setExtensionCode(event.target.value as StayCode); setQuote(null);
-            }}><option value="SHORT">{t("Gói ngắn", "Short stay")}</option><option value="FULL">{t("Gói dài", "Long stay")}</option></select></label>
-            <button className="text-link" disabled={pending} onClick={() => void command("/manage", { action: "quote-extension", package: extensionCode })}>{t("Xem giá gia hạn", "Get extension price")}</button>
-            {quote && <><p>{timeLabel(quote.endAt, locale)} · {money(quote.amount, locale)}</p>
-              <button className="button" disabled={pending} onClick={() => void command("/manage", {
-                action: "hold-extension", package: extensionCode, amount: quote.amount, version: booking.version,
-              })}>{t("Giữ phần gia hạn", "Hold extension")}</button></>}
-          </>}
-        </details>}
-      {booking.cancellation && <p role="status">{booking.cancellation.approved === null
-        ? t("Yêu cầu hủy chờ nhân viên duyệt.", "Cancellation awaits staff review.")
-        : booking.cancellation.approved ? t("Đã duyệt hủy.", "Cancellation approved.") : t("Yêu cầu hủy chưa được chấp nhận.", "Cancellation was declined.")}
-        {booking.cancellation.refundedAt && " " + t("Đã ghi nhận hoàn tiền.", "Refund recorded.")}</p>}
-      {(active || paid) && booking.stayStatus === "SCHEDULED" && !booking.cancellation &&
-        <details className="checkout-tools">
-          <summary>{t("Yêu cầu hủy", "Request cancellation")}</summary>
-          <p>{active ? t("Hủy sẽ trả phòng về lịch trống.", "Cancellation releases the hold.")
-            : t("Nhân viên xem xét yêu cầu và xác nhận số tiền hoàn theo chính sách áp dụng.", "Staff review the request and confirm the refund under the applicable policy.")}</p>
-          <label>{t("Lý do", "Reason")}<input maxLength={250} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-          <button className="button" disabled={pending || reason.trim().length < 2} onClick={() => void command("/manage", {
-            action: "cancel", version: booking.version, reason,
-          })}>{t("Gửi yêu cầu hủy", "Submit cancellation")}</button>
-        </details>}
-      {(locale === "vi" ? booking.policyVi : booking.policyEn) && <details className="checkout-tools"><summary>{t("Chính sách áp dụng cho đơn", "Policy for this booking")}</summary><p className="whitespace-pre-wrap">{locale === "vi" ? booking.policyVi : booking.policyEn}</p></details>}
-      {booking.status === "EXPIRED" && <Link className="button" href={"/" + locale + "/rooms"}>{t("Tìm lại phòng", "Search again")}</Link>}
-      {issue && <p role="alert" className="notice">{issue}</p>}
-      {network && refreshable && <p role="status" className="notice">{t("Mất kết nối. Đang thử cập nhật lại…", "Connection lost. Retrying status updates…")}</p>}
-    </section>
-  </div>;
+  return <>
+    <div className="page-heading"><p className="eyebrow eyebrow-line">ELIO HOTEL</p>
+      <h1>{paid ? t("Đặt phòng của bạn", "Your booking") : t("Lượt giữ phòng", "Your room hold")}</h1>
+    </div>
+    <div className="checkout-layout">
+      <BookingDetails locale={locale} detail={booking} />
+      <section className="checkout-panel">
+        <h2 role="status">{title}</h2>
+        <p className="muted">{paid ? t("Mã đặt phòng", "Booking reference") : t("Mã lượt giữ", "Hold reference")} <code className="break-all">{booking.id}</code></p>
+        {booking.simulatedWebhook && <p className="notice">{t("Thanh toán mô phỏng bằng webhook SePay. Không chuyển tiền.", "SePay webhook simulation. Do not send money.")}</p>}
+        {active && <>
+          <p className="countdown" aria-label={t("Thời gian giữ còn lại", "Time remaining")}>{countdown}</p>
+          {remaining > 0 && booking.payment && <Transfer details={booking.payment} locale={locale} />}
+          {booking.mock && <><p className="notice">{t("Thanh toán mô phỏng trên localhost. Giao dịch này không thu tiền.", "Local payment simulation. No funds are collected.")}</p>
+            <button className="button" onClick={() => void command("/checkout")} disabled={pending || remaining === 0}>
+              {pending ? t("Đang xác nhận…", "Confirming…") : t("Mô phỏng đã thanh toán", "Simulate payment")}
+            </button></>}
+          {!booking.mock && !booking.payment && !booking.simulatedWebhook && <p className="notice">{booking.manual
+            ? t("Nhân viên xác nhận thanh toán sau khi đối soát. Vui lòng chờ hướng dẫn.", "Staff confirm payment after reconciliation. Please wait for instructions.")
+            : t("Chưa có kênh thanh toán cho lượt giữ này.", "Payment is unavailable for this hold.")}</p>}
+        </>}
+        {paid && <div className="notice access-card" role="status">{access ? <>
+          <span>{access.simulated ? t("Mã nhận phòng thử nghiệm", "Test check-in code") : t("Mã nhận phòng", "Check-in code")}</span>
+          <strong>{access.code}</strong>
+          <small>{t("Hết hiệu lực lúc", "Valid until")} {timeLabel(access.endsAt, locale)}</small>
+        </> : t("Nhận phòng với sự hỗ trợ của nhân viên.", "Staff will assist you during check-in.")}</div>}
+        {paid && !booking.cancellation && booking.stayStatus !== "CHECKED_OUT" && new Date(booking.endAt) > new Date(booking.serverNow) &&
+          <details className="checkout-tools">
+            <summary>{t("Gia hạn lưu trú", "Extend your stay")}</summary>
+            {booking.extension ? <>
+              <p>{t("Giữ phần gia hạn đến", "Extension held until")} {timeLabel(booking.extension.expiresAt, locale)} · {money(booking.extension.amount, locale)}</p>
+              {booking.extension.payment && <Transfer details={booking.extension.payment} locale={locale} />}
+              {booking.mock && <button className="button" disabled={pending} onClick={() => void command("/manage", { action: "mock-extension", id: booking.extension?.id })}>{t("Mô phỏng trả phần gia hạn", "Simulate paying for extension")}</button>}
+              {!booking.mock && !booking.extension.payment && <p>{t("Liên hệ nhân viên để đối soát phần gia hạn.", "Contact staff to settle this extension.")}</p>}
+              <button className="text-link" disabled={pending} onClick={() => void command("/manage", { action: "cancel-extension", id: booking.extension?.id })}>{t("Bỏ lượt giữ gia hạn", "Release extension hold")}</button>
+            </> : <>
+              <label>{t("Gói gia hạn", "Extension length")} <select value={extensionCode} onChange={(event) => {
+                setExtensionCode(event.target.value as StayCode); setQuote(null);
+              }}><option value="SHORT">{t("Gói ngắn", "Short stay")}</option><option value="FULL">{t("Gói dài", "Long stay")}</option></select></label>
+              <button className="text-link" disabled={pending} onClick={() => void command("/manage", { action: "quote-extension", package: extensionCode })}>{t("Xem giá gia hạn", "Get extension price")}</button>
+              {quote && <><p>{timeLabel(quote.endAt, locale)} · {money(quote.amount, locale)}</p>
+                <button className="button" disabled={pending} onClick={() => void command("/manage", {
+                  action: "hold-extension", package: extensionCode, amount: quote.amount, version: booking.version,
+                })}>{t("Giữ phần gia hạn", "Hold extension")}</button></>}
+            </>}
+          </details>}
+        {booking.cancellation && <p role="status">{booking.cancellation.approved === null
+          ? t("Yêu cầu hủy chờ nhân viên duyệt.", "Cancellation awaits staff review.")
+          : booking.cancellation.approved ? t("Đã duyệt hủy.", "Cancellation approved.") : t("Yêu cầu hủy chưa được chấp nhận.", "Cancellation was declined.")}
+          {booking.cancellation.refundedAt && " " + t("Đã ghi nhận hoàn tiền.", "Refund recorded.")}</p>}
+        {(active || paid) && booking.stayStatus === "SCHEDULED" && !booking.cancellation &&
+          <details className="checkout-tools">
+            <summary>{t("Yêu cầu hủy", "Request cancellation")}</summary>
+            <p>{active ? t("Hủy sẽ trả phòng về lịch trống.", "Cancellation releases the hold.")
+              : t("Nhân viên xem xét yêu cầu và xác nhận số tiền hoàn theo chính sách áp dụng.", "Staff review the request and confirm the refund under the applicable policy.")}</p>
+            <label>{t("Lý do", "Reason")}<input maxLength={250} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+            <button className="button" disabled={pending || reason.trim().length < 2} onClick={() => void command("/manage", {
+              action: "cancel", version: booking.version, reason,
+            })}>{t("Gửi yêu cầu hủy", "Submit cancellation")}</button>
+          </details>}
+        {(locale === "vi" ? booking.policyVi : booking.policyEn) && <details className="checkout-tools"><summary>{t("Chính sách áp dụng cho đơn", "Policy for this booking")}</summary><p className="whitespace-pre-wrap">{locale === "vi" ? booking.policyVi : booking.policyEn}</p></details>}
+        {booking.status === "EXPIRED" && <Link className="button" href={"/" + locale + "/rooms"}>{t("Tìm lại phòng", "Search again")}</Link>}
+        {issue && <p role="alert" className="notice">{issue}</p>}
+        {network && refreshable && <p role="status" className="notice">{t("Mất kết nối. Đang thử cập nhật lại…", "Connection lost. Retrying status updates…")}</p>}
+      </section>
+    </div>
+  </>;
 }

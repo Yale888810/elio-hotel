@@ -87,6 +87,7 @@ test("signed SePay notifications update the active checkout and unlock a test co
     const sentAt = Date.now();
     expect((await deliver(good)).status()).toBe(200);
     await expect(page.getByText("Đã xác nhận đặt phòng", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Đặt phòng của bạn", level: 1 })).toBeVisible();
     const paidDelayMs = Date.now() - sentAt;
     expect(await database.paymentAttempt.count({ where: { bookingId: target.id } })).toBe(1);
     expect((await database.booking.findUniqueOrThrow({ where: { id: other.id } })).status).toBe("HELD");
@@ -99,7 +100,7 @@ test("signed SePay notifications update the active checkout and unlock a test co
     await staff.getByRole("button", { name: "Đăng nhập", exact: true }).click();
     await expect(staff.getByRole("heading", { name: "Lịch phòng" })).toBeVisible();
     const startAt = new Date(Date.now() - 60_000);
-    const endAt = new Date(Date.now() + 600_000);
+    const endAt = new Date(+startAt + 5 * 60 * 60_000);
     const [arrived] = await database.$transaction([
       database.booking.update({ where: { id: target.id }, data: { startAt, endAt, holdExpiresAt: startAt } }),
       database.occupancy.update({ where: { bookingId: target.id }, data: { startAt, endAt, blockedTo: new Date(+endAt + 30 * 60_000) } }),
@@ -119,7 +120,7 @@ test("signed SePay notifications update the active checkout and unlock a test co
     expect(view.access.code).toMatch(/^\d{6}$/);
     expect((await request.get("/api/bookings/" + target.id)).status()).toBe(404);
     await page.screenshot({ path: info.outputPath("sepay-confirmed-fixture.png"), caret: "initial", fullPage: true,
-      mask: [page.locator(".access-card strong")] });
+      mask: [page.locator(".access-card strong")], maskColor: "#101010" });
     console.log("SePay browser metrics", JSON.stringify({ paidDelayMs, pinDelayMs, paymentRows: 1 }));
   } finally {
     if (worker && worker.exitCode === null && worker.signalCode === null) {
