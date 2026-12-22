@@ -24,6 +24,17 @@ Playwright khởi động web trên localhost với DB thử, xác thực HMAC q
 | Khách đã trả tiền, chưa xác minh | Giao diện tự hiện xác nhận đặt phòng. PIN vẫn ẩn. |
 | Nhân viên xác minh và tới khung nhận phòng | Worker tạo mã thử. Trang checkout tự hiển thị mã có nhãn thử nghiệm. Phiên không có quyền nhận HTTP 404 khi đọc đơn. |
 
+## Kết quả chạy trên Windows
+
+Cả Chromium và Firefox đều đạt bài kiểm thử trên SHA code `fd2bbd437b48524a4964b02d4de16560a08c2c4d`. Kiểm tra số hàng xác nhận chỉ ghi một khoản thu cho lần gửi lặp. Mã nhận phòng được che trong ảnh đính kèm checklist review.
+
+| Lần đo | ACK webhook → checkout xác nhận | Worker bắt đầu sau xác minh → checkout hiện PIN thử |
+|---|---:|---:|
+| Chromium | 3.988 ms | 1.864 ms |
+| Firefox | 4.196 ms | 967 ms |
+
+Độ trễ là số đo trên localhost. Playwright lấy mốc đầu sau khi webhook trả ACK và mốc cuối lúc trang khách hiển thị nội dung. Mốc PIN tính từ lúc khởi động worker sau khi nhân viên đã xác minh và fixture ở trong khung giờ nhận phòng.
+
 ## Người phụ trách tài khoản cần xác nhận
 
 1. Loại tài khoản VPBank dùng nhận tiền, tài khoản chính hoặc VA. Lưu thông tin trong kho cấu hình được bảo vệ. Xác nhận tài khoản nào xuất hiện trong webhook, VA có nằm ở `subAccount` và số nào phải đi vào QR.

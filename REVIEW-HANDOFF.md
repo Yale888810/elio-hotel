@@ -1,5 +1,39 @@
 # ELIO HOTEL · Hồ sơ review kỹ thuật
 
+## Mốc tài khoản, chọn giờ và nhận phòng thủ công
+
+SHA chức năng `5c2954a3173a4661c4e5bc661515862831db0f0d`. SHA code bàn giao `fd2bbd437b48524a4964b02d4de16560a08c2c4d` cập nhật tiêu đề checkout sau khi thanh toán. [Diff của mốc này](https://github.com/Yale888810/elio-hotel/compare/35ceb7dd907cb39fd818d5740787072db2ac5d3b...fd2bbd437b48524a4964b02d4de16560a08c2c4d)
+
+| Hạng mục | Cách nghiệm thu và nơi review |
+|---|---|
+| Lịch và bảng giờ | Mở `/vi`, thử phím mũi tên, đổi tháng, Escape và quay lại tiêu điểm trên desktop. Trên mobile mở bảng giờ ở đáy màn hình, đổi gói và chuyển VI/EN. Giá, giờ trả và số phòng cập nhật qua luồng có sẵn. [Picker](src/components/stay-pickers.tsx) · [Kịch bản trình duyệt](tests/e2e/stay.spec.ts) |
+| Tài khoản khách | Mở `/vi/account`. OAuth Google dùng state, nonce, PKCE, kiểm chứng ID token qua thư viện Google và cookie riêng với token phiên được băm tại server. Các đơn gắn bằng ID tài khoản. Đơn vãng lai có thể lưu vào tài khoản khi còn phiên đúng của đơn. [OAuth](src/modules/customer/google.ts) · [Quyền đặt phòng](src/modules/customer/booking.ts) · [Quản lý hồ sơ](src/app/%5Blocale%5D/account/page.tsx) |
+| Đăng nhập và tạo owner | Mở `/admin`, kiểm tra hiển thị mật khẩu, MFA và thông báo khi sai thông tin. Trên máy Elio chạy `./scripts/create-owner.ps1 -Username owner` và nhập mật khẩu ẩn. CLI đã được kiểm tra riêng trên DB test, gồm từ chối mật khẩu trống và lưu giá trị dẫn xuất cho vai trò OWNER. [Bootstrap PowerShell](scripts/create-owner.ps1) · [Đăng nhập](src/components/staff/login-form.tsx) |
+| PIN thủ công | Với đơn đã thanh toán, vào Lịch phòng → Mã nhận phòng. Nhập PIN đã kiểm tra, gắn đúng phòng và thời hạn, ghi mã mới hoặc thay thế và kiểm tra nhật ký. Khách chỉ thấy mã khi đúng phiên, đã xác minh, trong khung giờ và phòng sẵn sàng. Ghi PIN mã hóa, chống cấp lại bằng chỉ mục duy nhất. Ẩn mã thật chuyển sang chờ thu hồi trên khóa. [Nghiệp vụ mã](src/modules/operations/manual-access.ts) · [Kiểm quyền nhận mã](src/modules/operations/access.ts) |
+| Liên hệ | Owner chỉnh trong mục Kênh liên hệ. Trang `/vi/contact` và `/en/contact` ẩn từng kênh trống, kiểm tra tên miền phù hợp khi lưu. Trên 390px kiểm tra nút hỗ trợ và nút đặt phòng có vùng bấm riêng. [Trang khách](src/app/%5Blocale%5D/contact/page.tsx) · [Cấu hình](src/modules/operations/config.ts) |
+| SePay mô phỏng | Chạy `ELIO_E2E_MODE=sepay` với `npm.cmd run test:e2e`. Signed webhook HTTP, PostgreSQL và worker chạy thật trên DB thử. Checkout tự chuyển PAID và chỉ hiện PIN thử sau xác minh. [Kịch bản SePay](tests/e2e/sepay.spec.ts) · [Báo cáo người phụ trách ngân hàng](docs/SEPAY-ACCEPTANCE.md) |
+
+Migration mới `20261222040000_guest_accounts_and_manual_access` bổ sung tài khoản khách, phiên, kênh liên hệ, liên kết khách với lịch đặt, thông tin phòng của grant và sổ chống dùng lại PIN. Đã sao lưu và khôi phục bản riêng `elio_restore_20261222011241_test`, chạy migration ở bản khôi phục rồi áp dụng `elio_dev` native. Sau migration vẫn có năm phòng, số lượng đơn, khoảng chiếm phòng và khoản thanh toán khớp với trước. Test chỉ ghi DB riêng.
+
+Web dev đã được khởi động lại sau khi tạo Prisma Client cho schema mới để bỏ client cũ trong bộ nhớ. Kiểm tra trực tiếp tại cổng 3000 gồm trang chủ, tài khoản, liên hệ, quản trị và health PostgreSQL. Worker tiếp tục chạy cùng database local.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd run build` | Exit 0. Windows và Node 24.9.0. |
+| `npm.cmd test`, `npm.cmd run test:integration` | 6 unit và 11 tích hợp PostgreSQL đạt. |
+| Playwright Chromium và Firefox | Mỗi engine 14 bài UI và 1 bài webhook SePay đạt. Kiểm tra responsive ở 360, 390, 768, 1440 và 1920px, bàn phím, focus và tách nút hỗ trợ khỏi nút đặt. |
+| `npm.cmd run test:production` | Hai chế độ local `disabled` và `manual` đạt, gồm kiểm chứng CSP, MFA, chống dùng lại mã MFA và ghi thanh toán thử. |
+| `npm ci` và `npm run build` từ archive source | Đạt trên ổ D ở SHA chức năng `5c2954a`. SHA `fd2bbd4` có build trên repo và kiểm thử riêng cho tiêu đề checkout. |
+| Audit và Compose | `npm audit --audit-level=high` trả 0 lỗ hổng. Compose qua `config --quiet`. Docker engine chưa được dùng để dựng staging. |
+
+Ảnh desktop/mobile, trang tài khoản, trang liên hệ, giao diện nhập mã và checkout SePay được giao riêng trong `.local/review/experience/screenshots.zip`. Ảnh dùng dữ liệu thử và phần PIN được che. [Cách chạy lại bài SePay](docs/SEPAY-ACCEPTANCE.md)
+
+Đổi 5 giờ → 24 giờ mất 227 ms trên Chromium và 328 ms trên Firefox, không phát sinh điều hướng document. Ngữ cảnh thứ hai thấy phòng vừa giữ sau 5,443–5,533 giây. Checkout SePay xác nhận đã thanh toán khoảng 4 giây sau ACK trong hai lượt đo. [Bảng số đo SePay](docs/SEPAY-ACCEPTANCE.md#kết-quả-chạy-trên-windows)
+
+**Giới hạn nghiệm thu.** Google chưa có OAuth client thật của khách sạn trong cấu hình máy. Đã kiểm tra redirect OAuth, PKCE, từ chối callback sai state và toàn bộ trang tài khoản bằng phiên thử. Bước đăng nhập qua tài khoản Google thật chờ cấu hình trong [README.md](README.md). Trạng thái mã thật trên khóa do nhân viên xác nhận, TTLock vẫn chờ thiết bị. Chưa mở thanh toán thật và chưa deploy production.
+
+## Hồ sơ của mốc vận hành trước
+
 ## Repo và môi trường
 
 - Nhánh `main` trên repository public theo thiết lập hiện tại của chủ. [Yale888810/elio-hotel](https://github.com/Yale888810/elio-hotel)

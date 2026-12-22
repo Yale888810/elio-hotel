@@ -1,5 +1,14 @@
 # Trạng thái ELIO HOTEL
 
+## Mốc tài khoản khách và nhận phòng thủ công
+
+- Trang chọn thời gian dùng lịch tùy chỉnh, popover desktop và bảng giờ dạng bottom sheet trên mobile. Chọn ngày, giờ và gói vẫn cập nhật báo giá, giờ trả và phòng trống tại chỗ.
+- Menu tài khoản có lịch sử đặt phòng, chi tiết đơn và cập nhật hồ sơ. Khách vãng lai đặt phòng bằng phiên riêng. Có luồng Google OAuth và trang quản trị nhân viên giữ MFA riêng.
+- Chủ hoặc quản lý ghi mã PIN đã kiểm tra, thay thế, ẩn, thu hồi và xem nhật ký. PIN hiển thị trong khung giờ của đơn sau thanh toán, xác minh khách và kiểm tra phòng sẵn sàng. PIN thử có nhãn riêng trên dev. Khóa thật vẫn cần thử tại cơ sở.
+- Contact VI/EN sử dụng hotline, email, Facebook, Messenger, Zalo, địa chỉ và Google Maps từ cấu hình quản trị. Giao diện hỗ trợ mobile đặt ở phía đối diện nút đặt phòng.
+- Webhook SePay mô phỏng đã được nghiệm thu từ HTTP đến checkout trên PostgreSQL test. Người phụ trách ngân hàng dùng [báo cáo nghiệm thu SePay](docs/SEPAY-ACCEPTANCE.md) để chốt tài khoản chính hoặc VA và bộ sự kiện sandbox trước khi bật live.
+- Migration `20261222040000_guest_accounts_and_manual_access` đã qua bản khôi phục thử và áp dụng lên PostgreSQL native. Số phòng, đơn, khoảng chiếm phòng và khoản thanh toán trước/sau được đối chiếu. Xem [hồ sơ review](REVIEW-HANDOFF.md).
+
 ## Các mốc đã triển khai
 
 | Mốc | Hiện trạng |
