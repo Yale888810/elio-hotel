@@ -25,7 +25,6 @@
   --timeline-paid: #dceadc;
   --timeline-cleaning: #eee9e1;
   --timeline-maintenance: #efded9;
-  --wordmark: "Cormorant Garamond Variable", Georgia, serif;
   --body: "Be Vietnam Pro", system-ui, sans-serif;
 }
 
@@ -70,7 +69,8 @@ h1, h2, h3 { font-family: var(--body); font-weight: 600; letter-spacing: -.038em
 h1 { font-size: clamp(2rem, 5vw, 4.2rem); font-weight: 700; }
 h2 { font-size: clamp(1.65rem, 3.8vw, 3.15rem); }
 h3 { font-size: clamp(1.3rem, 2.4vw, 1.9rem); }
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; }
+code, kbd, samp, pre { font-family: var(--body); font-variant-numeric: tabular-nums; }
 .content { width: min(1184px, calc(100% - 100px)); margin-inline: auto; }
 .outer { margin-inline: auto; width: min(1600px, calc(100% - 64px)); }
 .page-space { padding-block: 55px 90px; min-height: 57vh; }
@@ -85,7 +85,7 @@ button, input, select { font: inherit; }
 
 .site-header { width: min(1280px, calc(100% - 88px)); margin: auto; min-height: 83px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 22px; }
 .wordmark { width: max-content; display: inline-flex; flex-direction: column; align-items: center; color: var(--black); }
-.wordmark-main { font: 600 2.3rem/.87 var(--wordmark); letter-spacing: .22em; padding-inline-start: .22em; }
+.wordmark-main { font: 700 1.95rem/1 var(--body); letter-spacing: .23em; padding-inline-start: .23em; }
 .wordmark-sub { font-size: .54rem; letter-spacing: .45em; padding-inline-start: .45em; margin-block-start: 7px; }
 .site-header nav { display: flex; align-items: center; justify-content: center; gap: clamp(22px, 3vw, 52px); white-space: nowrap; font-size: .83rem; }
 .site-header nav a:hover, .footer-inner a:hover { color: var(--bronze); }
@@ -325,7 +325,7 @@ button, input, select { font: inherit; }
 .local-date input::-webkit-datetime-edit { opacity: 0; }
 .local-date input:focus-visible { color: var(--black); }
 .local-date input:focus-visible::-webkit-datetime-edit { opacity: 1; }
-.local-date .date-value { position: absolute; inset: 50% auto auto 0; transform: translateY(-50%); color: var(--black); pointer-events: none; font: 400 14px "Be Vietnam Pro Variable", system-ui, sans-serif; }
+.local-date .date-value { position: absolute; inset: 50% auto auto 0; transform: translateY(-50%); color: var(--black); pointer-events: none; font: 400 14px var(--body); }
 .local-date:has(input:focus-visible) .date-value { display: none; }
 
 .recovery-form { margin-block: 32px; }
@@ -627,8 +627,12 @@ button, input, select { font: inherit; }
 .hero-arrow:hover, .hero-dots button:hover { background: #c6a66b2b; }
 @media (max-width: 560px) {
   .hero-controls { inset-inline: 9px; justify-content: space-between; inset-block-end: 9px; gap: 2px; padding-inline-start: 8px; }
-  .hero-dots button { width: 20px; }
+  .hero-dots { flex: 1; min-width: 0; justify-content: space-evenly; }
+  .hero-dots button { width: 20px; min-width: 16px; flex: 0 1 20px; }
   .hero-carousel .hero-caption { bottom: 64px; }
+}
+@media (max-width: 375px) {
+  .hero-slide-caption { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-slide { transition: none; }

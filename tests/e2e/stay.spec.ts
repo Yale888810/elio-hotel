@@ -445,6 +445,7 @@ test("hero carousel has six photos with swipe, arrows and wrapping", async ({ pa
   await page.goto("/vi");
   const hero = page.getByRole("region", { name: "Không gian ELIO" });
   const controls = hero.getByRole("group", { name: "Điều khiển bộ ảnh" });
+  await expect(controls.getByRole("button", { name: "Phát tự động" })).toBeVisible();
   await expect(controls.getByRole("button", { name: /^Ảnh [1-6]/ })).toHaveCount(6);
   await controls.getByRole("button", { name: "Ảnh trước" }).click();
   await expect(controls.getByRole("button", { name: /^Ảnh 6/ })).toHaveAttribute("aria-current", "true");
@@ -460,4 +461,28 @@ test("hero carousel has six photos with swipe, arrows and wrapping", async ({ pa
   await hero.screenshot({ path: info.outputPath("hero-slide-mobile.png") });
   await hero.getByRole("link", { name: "Đặt phòng" }).click();
   await expect(page).toHaveURL(/#dat-phong$/);
+});
+
+test("hero autoplays, can pause, and the logo uses Be Vietnam Pro", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install();
+  await page.goto("/vi");
+  const hero = page.getByRole("region", { name: "Không gian ELIO" });
+  await expect(page.locator("header .wordmark-main")).toHaveCSS("font-family", /Be Vietnam Pro/);
+  const first = hero.getByRole("button", { name: /^Ảnh 1/ });
+  const second = hero.getByRole("button", { name: /^Ảnh 2/ });
+  const pause = hero.getByRole("button", { name: "Tạm dừng tự chuyển ảnh" });
+  await expect(pause).toBeVisible();
+  await expect(first).toHaveAttribute("aria-current", "true");
+  await expect(second).toHaveAttribute("aria-current", "true", { timeout: 12000 });
+  await pause.click();
+  await page.mouse.move(0, 0);
+  const play = hero.getByRole("button", { name: "Phát tự động" });
+  await expect(play).toBeVisible();
+  await page.clock.runFor(6500);
+  await expect(second).toHaveAttribute("aria-current", "true");
+  await play.click();
+  await page.mouse.move(0, 0);
+  const third = hero.getByRole("button", { name: /^Ảnh 3/ });
+  await expect(third).toHaveAttribute("aria-current", "true", { timeout: 12000 });
 });
