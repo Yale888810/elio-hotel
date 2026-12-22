@@ -8,7 +8,7 @@ import { errorMessage, message, type Locale } from "@/lib/locale";
 import type { GuestView } from "@/modules/booking/guest-view";
 import { timeLabel } from "@/modules/booking/time";
 import { money } from "@/modules/pricing/pricing";
-import { bookingSlot, type StayCode } from "@/modules/catalog/settings";
+import { bookingOption, type StayCode } from "@/modules/catalog/settings";
 
 function Transfer({ details, locale }: { details: NonNullable<GuestView["payment"]>; locale: Locale }) {
   const [copied, setCopied] = useState("");
@@ -144,7 +144,7 @@ export function CheckoutPanel({ locale, initial }: { locale: Locale; initial: Gu
       <h1>{paid ? t("Đặt phòng của bạn", "Your booking") : t("Lượt giữ phòng", "Your room hold")}</h1>
     </div>
     <div className="checkout-layout">
-      <BookingDetails locale={locale} detail={booking} />
+      <BookingDetails locale={locale} detail={{ ...booking, combo: booking.package === "FULL_DAY" }} />
       <section className="checkout-panel">
         <h2 role="status">{title}</h2>
         <p className="muted">{paid ? t("Mã đặt phòng", "Booking reference") : t("Mã lượt giữ", "Hold reference")} <code className="break-all">{booking.id}</code></p>
@@ -165,7 +165,7 @@ export function CheckoutPanel({ locale, initial }: { locale: Locale; initial: Gu
           <strong>{access.code}</strong>
           <small>{t("Hết hiệu lực lúc", "Valid until")} {timeLabel(access.endsAt, locale)}</small>
         </> : t("Nhận phòng với sự hỗ trợ của nhân viên.", "Staff will assist you during check-in.")}</div>}
-        {paid && (!bookingSlot(booking.package) || booking.extension) && !booking.cancellation && booking.stayStatus !== "CHECKED_OUT" && new Date(booking.endAt) > new Date(booking.serverNow) &&
+        {paid && (!bookingOption(booking.package) || booking.extension) && !booking.cancellation && booking.stayStatus !== "CHECKED_OUT" && new Date(booking.endAt) > new Date(booking.serverNow) &&
           <details className="checkout-tools">
             <summary>{t("Gia hạn lưu trú", "Extend your stay")}</summary>
             {booking.extension ? <>

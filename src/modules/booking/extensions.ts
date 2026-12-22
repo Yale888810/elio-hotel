@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Booking, Prisma, StayExtension } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { Problem } from "@/lib/problem";
-import { bookingSlot, type StayCode } from "@/modules/catalog/settings";
+import { bookingOption, type StayCode } from "@/modules/catalog/settings";
 import { quotedRate } from "@/modules/pricing/pricing";
 import { audit, queueAccess } from "@/modules/operations/audit";
 import type { Receipt } from "@/modules/payments/settlement";
@@ -11,8 +11,8 @@ import { surchargeFor } from "./prices";
 import { holdDeadline, localParts, MINUTE } from "./time";
 
 export async function extensionQuote(tx: Prisma.TransactionClient, booking: Booking, code: StayCode) {
-  if (bookingSlot(booking.package)) throw new Problem("INVALID_STATE", 409);
-  if (bookingSlot(code)) throw new Problem("INVALID_INPUT", 422);
+  if (bookingOption(booking.package)) throw new Problem("INVALID_STATE", 409);
+  if (bookingOption(code)) throw new Problem("INVALID_INPUT", 422);
   const config = await tx.stayPackage.findUnique({ where: { branchId_code: { branchId: booking.branchId, code } } });
   if (!config) throw new Problem("NOT_FOUND", 404);
   const room = await tx.room.findUniqueOrThrow({ where: { id: booking.roomId }, include: { roomType: { include: { rates: true } } } });

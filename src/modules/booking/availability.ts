@@ -1,19 +1,20 @@
 import { db } from "@/lib/db";
 import { Problem } from "@/lib/problem";
-import { bookingSlot, BRANCH_ID, BOOKING_SLOTS, type StayRequest } from "@/modules/catalog/settings";
+import { bookingOption, comboDiscount, BRANCH_ID, BOOKING_SLOTS, type StayRequest } from "@/modules/catalog/settings";
 import { surchargeFor, voucherDiscount } from "./prices";
 import { quotedRate, rateFor } from "@/modules/pricing/pricing";
 import { BOOKING_HORIZON, DAY, localParts, stayWindow, timeSlots } from "./time";
 import type { Prisma } from "@/generated/prisma/client";
 
 export async function staySettings(client: Prisma.TransactionClient, request: StayRequest) {
-  if (!bookingSlot(request.package)) throw new Problem("INVALID_START", 422);
+  const option = bookingOption(request.package);
+  if (!option) throw new Problem("INVALID_START", 422);
   const config = await client.stayPackage.findUnique({
-    where: { branchId_code: { branchId: BRANCH_ID, code: request.package } },
+    where: { branchId_code: { branchId: BRANCH_ID, code: option.slots[0] } },
     include: { branch: true },
   });
   if (!config) throw new Problem("INVALID_INPUT", 422);
-  return config;
+  return { ...config, code: option.code, durationMinutes: option.durationMinutes, option };
 }
 
 export function liveOccupancy(now: Date): Prisma.OccupancyWhereInput {
@@ -59,7 +60,7 @@ export async function availability(request: StayRequest, now = new Date()) {
     where: { branchId: BRANCH_ID, enabled: true },
     orderBy: { code: "asc" },
     include: {
-      roomType: { include: { rates: { where: { package: request.package } } } },
+      roomType: { include: { rates: { where: { package: { in: [...config.option.slots] } } } } },
       bookings: { where: { status: "PAID", stayStatus: "IN_HOUSE", endAt: { lte: now } }, select: { id: true } },
       images: { take: 1, orderBy: [{ cover: "desc" }, { position: "asc" }], select: { id: true } },
       occupancies: {
@@ -75,13 +76,17 @@ export async function availability(request: StayRequest, now = new Date()) {
     startAt: window.startAt.toISOString(),
     endAt: window.endAt.toISOString(),
     rooms: rooms.map(({ id, slug, code, roomType, occupancies, bookings, images }) => {
-      const rate = rateFor(roomType.rates, request.package, request.date);
-      const amount = rate ? rate.amount + extra : null;
+      const rates = config.option.slots.map((code) => rateFor(roomType.rates, code, request.date));
+      const baseAmount = rates.every(Boolean) ? rates.reduce((sum, rate) => sum + (rate?.amount ?? 0), 0) : null;
+      const surcharge = extra * config.option.slots.length;
+      const gross = baseAmount === null ? null : baseAmount + surcharge;
+      const discount = gross === null ? 0 : comboDiscount(request.package, gross);
+      const amount = gross === null ? null : gross - discount;
       const locked = bookings.length > 0 || unready.has(id);
       const isOpen = !occupancies.some((block) => overlaps(window, block));
       return {
         id, slug, code, name: roomType.name, type: roomType.slug, amount,
-        baseAmount: rate?.amount ?? null, surcharge: extra,
+        baseAmount, surcharge, discount,
         imageId: images[0]?.id ?? null, amenitiesVi: roomType.amenitiesVi, amenitiesEn: roomType.amenitiesEn,
         available: amount !== null && isOpen && !locked,
         nextOpening: locked || isOpen || amount === null ? null : nextOpening(request, config, window, occupancies, now),
@@ -95,7 +100,7 @@ export async function getQuote(client: Prisma.TransactionClient, roomId: string,
   const window = stayWindow(request, config, config.branch.cleaningBufferMinutes, now, config.branch.horizonDays * DAY);
   const room = await client.room.findFirst({
     where: { id: roomId, branchId: BRANCH_ID, enabled: true },
-    include: { roomType: { include: { rates: { where: { package: request.package } } } } },
+    include: { roomType: { include: { rates: { where: { package: { in: [...config.option.slots] } } } } } },
   });
   if (!room) throw new Problem("NOT_FOUND", 404);
   const occupied = await client.occupancy.findFirst({
@@ -107,12 +112,15 @@ export async function getQuote(client: Prisma.TransactionClient, roomId: string,
     client.housekeepingTask.findFirst({ where: { roomId, status: { not: "READY" }, dueAt: { lte: now } }, select: { id: true } }),
   ]);
   if (occupied || overstay || cleaning) throw new Problem("ROOM_UNAVAILABLE", 409);
-  const rate = quotedRate(room.roomType.rates, request.package, request.date);
-  const surcharge = await surchargeFor(client, request.date);
-  const discount = await voucherDiscount(client, voucher, room.roomTypeId, request, rate.amount + surcharge, now, lockVoucher);
+  const baseAmount = config.option.slots.reduce((sum, code) => sum + quotedRate(room.roomType.rates, code, request.date).amount, 0);
+  const surcharge = await surchargeFor(client, request.date) * config.option.slots.length;
+  const gross = baseAmount + surcharge;
+  if (voucher && config.option.slots.length > 1) throw new Problem("VOUCHER_UNAVAILABLE", 409);
+  const discount = comboDiscount(request.package, gross) ||
+    await voucherDiscount(client, voucher, room.roomTypeId, request, gross, now, lockVoucher);
   return {
     roomId, roomName: room.roomType.name, roomCode: room.code, package: request.package,
-    ...window, baseAmount: rate.amount, surcharge, discount, amount: rate.amount + surcharge - discount,
+    ...window, baseAmount, surcharge, discount, amount: gross - discount,
     policyVersion: "hotel-" + config.branch.policyRevision, policyVi: config.branch.policyVi, policyEn: config.branch.policyEn, currency: "VND" as const,
   };
 }

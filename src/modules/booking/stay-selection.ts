@@ -1,4 +1,4 @@
-import { bookingSlot, type StayConfig, type StayRequest } from "@/modules/catalog/settings";
+import { bookingOption, type StayConfig, type StayRequest } from "@/modules/catalog/settings";
 import { BOOKING_HORIZON, DAY, localParts, timeSlots } from "./time";
 
 export function availableTimes(date: string, config: StayConfig | undefined, now: Date) {
@@ -33,6 +33,6 @@ export function urlStay(params: URLSearchParams, fallback: StayRequest): StayReq
   const date = params.get("date");
   const time = params.get("time");
   const code = params.get("package");
-  const slot = code ? bookingSlot(code) : undefined;
+  const slot = code ? bookingOption(code) : undefined;
   return date && slot && (!time || time === slot.time) ? { date, time: slot.time, package: slot.code } : fallback;
 }

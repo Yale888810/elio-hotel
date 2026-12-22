@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { HeroCarousel } from "@/components/hero-carousel";
 import Link from "next/link";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { MobileBook } from "@/components/mobile-book";
@@ -7,7 +7,7 @@ import { localeFrom, message, one, type Query } from "@/lib/locale";
 import { z } from "zod";
 import { bookingSchedule } from "@/modules/booking/availability";
 import { BOOKING_HORIZON, localParts } from "@/modules/booking/time";
-import { bookingSlot } from "@/modules/catalog/settings";
+import { bookingOption } from "@/modules/catalog/settings";
 import { homeRooms } from "@/modules/catalog/catalog";
 import { guestSettings } from "@/modules/catalog/guest-settings";
 import { localPreview } from "@/lib/env";
@@ -25,26 +25,24 @@ export default async function Home({ params, searchParams }: { params: Promise<{
   const base = "/" + locale;
   const preview = localPreview();
   return <>
-    <section className="hero outer">
-      <Image src="/images/hero.webp" alt="" fill priority sizes="100vw" className="hero-image" />
-      <div className="hero-shade" />
+    <HeroCarousel locale={locale}>
       <div className="hero-content">
         <p className="eyebrow hero-kicker"><span /> {t("Cần Thơ, Việt Nam", "Can Tho, Vietnam")}</p>
         <h1>{t("Một khoảng riêng", "A moment of your own")}<br /><em>{t("giữa Cần Thơ", "in Cần Thơ")}</em></h1>
-        <p className="hero-intro">{t("Chọn một trong ba ca lưu trú tại ELIO.", "Choose from three daily stays at ELIO.")}</p>
+        <p className="hero-intro">{t("Chọn khung giờ lưu trú tại ELIO.", "Choose your time at ELIO.")}</p>
         <Link href="#dat-phong" className="hero-link">{t("Đặt phòng", "Book a room")} <ArrowDown aria-hidden size={16} /></Link>
       </div>
       <p className="hero-caption">{preview ? t("Hình minh họa · Bản xem thử", "Concept image · Preview") : t("Hình minh họa", "Concept image")}</p>
-    </section>
+    </HeroCarousel>
     <HomeBooking locale={locale} rooms={rooms} today={today} max={max} initial={schedule}
-      initialRoom={one(query.roomId)} initialSlot={bookingSlot(one(query.package) ?? "")?.code} />
+      initialRoom={one(query.roomId)} initialSlot={bookingOption(one(query.package) ?? "")?.code} />
     <section className="stay-guide outer">
       <div className="content">
         <p className="eyebrow eyebrow-line">{t("Hướng dẫn", "Stay guide")}</p>
         <div className="section-heading"><h2>{t("Từ chọn giờ đến nhận phòng", "From search to arrival")}</h2>
           <Link className="text-link" href={base + "/help"}>{t("Xem hướng dẫn", "Read the guide")} <ArrowUpRight size={16} aria-hidden /></Link></div>
         <ol>
-          <li><h3>{t("Chọn giờ đến", "Choose your arrival")}</h3><p>{t("Chọn ngày và một trong ba khung giờ.", "Pick a date and one of three time slots.")}</p></li>
+          <li><h3>{t("Chọn giờ đến", "Choose your arrival")}</h3><p>{t("Chọn ngày và các khung giờ liền nhau bạn muốn đặt.", "Pick a date and the consecutive slots you want.")}</p></li>
           <li><h3>{t("Kiểm tra và giữ phòng", "Review and hold")}</h3><p>{t("Xem giờ trả phòng và tổng giá trước khi xác nhận lượt giữ.", "Review your departure time and price before placing the hold.")}</p></li>
           <li><h3>{t("Nhận phòng có hỗ trợ", "Staff-assisted check-in")}</h3><p>{t("Nhân viên hỗ trợ nhận phòng sau khi xác minh khách.", "Staff will assist with check-in after verifying your details.")}</p></li>
         </ol>

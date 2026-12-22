@@ -1,5 +1,11 @@
 # Trạng thái ELIO HOTEL
 
+## Combo nhiều ca và bộ ảnh trang chủ
+
+- Khách chọn một hoặc nhiều ca liền nhau cho cùng phòng và ngày. Combo đủ ba ca giảm 10% tạm thời, hiển thị giá gốc, giá sau giảm và khoản tiết kiệm.
+- Giá lấy từ từng ca theo ngày đã chọn. Một combo giữ phòng theo một khoảng liên tục, có một mã đặt phòng và một tổng cần thanh toán. Combo dùng ưu đãi riêng và không cộng voucher.
+- Khu vực đầu trang có sáu ảnh minh họa, điều khiển bằng nút, phím mũi tên hoặc vuốt ngang. Bản đầu tải một ảnh, các ảnh khác tải khi được chọn.
+
 ## Lịch đặt phòng trên trang chủ
 
 - Nút Đặt phòng ở thẻ phòng đưa khách xuống lịch và đánh dấu phòng tương ứng. Khách chọn ngày, chọn ca và thấy tổng tạm tính ngay trên trang chủ.

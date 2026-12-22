@@ -96,3 +96,32 @@ test("two bookings and repeat mock payment remain distinct and consistent", asyn
   assert.equal(attempts.length, 2);
   assert.notEqual(attempts[0].reference, attempts[1].reference);
 });
+
+test("three adjacent slots produce one discounted booking that locks all hours and both gaps", async () => {
+  const base = request("room-201", 28, "14:00");
+  const input = { ...base, package: "FULL_DAY" as const, expectedAmount: 852300 };
+  const now = new Date();
+  const preview = await getQuote(client, input.roomId, input, now);
+  assert.equal(preview.baseAmount, 947000);
+  assert.equal(preview.discount, 94700);
+  assert.equal(preview.amount, 852300);
+  assert.equal(localParts(preview.endAt).time, "12:00");
+  const consecutive = await getQuote(client, input.roomId, { ...base, package: "AFTERNOON_EVENING" }, now);
+  assert.equal(consecutive.amount, 498000);
+  assert.equal(consecutive.discount, 0);
+  await assert.rejects(getQuote(client, input.roomId, { ...input, time: "18:00" }, now), /INVALID_START/);
+  await assert.rejects(holdRoom({ ...input, expectedAmount: 1 }, randomUUID()), /QUOTE_CHANGED/);
+  const result = await holdRoom(input, randomUUID());
+  assert.equal(result.booking.amount, 852300);
+  assert.equal(result.booking.discountAmount, 94700);
+  for (const [code, time] of [["AFTERNOON", "14:00"], ["EVENING", "18:00"], ["OVERNIGHT", "22:00"]] as const) {
+    await assert.rejects(getQuote(client, input.roomId, { date: input.date, package: code, time }, now), /ROOM_UNAVAILABLE/);
+  }
+  const gap = new Date(input.date + "T17:15:00+07:00");
+  await assert.rejects(client.occupancy.create({ data: {
+    roomId: input.roomId, kind: "MAINTENANCE", startAt: gap, endAt: new Date(+gap + 900000), blockedTo: new Date(+gap + 900000),
+  } }), /occupancies_no_overlap/);
+  const paid = await simulatePayment(result.booking);
+  assert.equal(paid.amount, 852300);
+  assert.equal(paid.status, "PAID");
+});

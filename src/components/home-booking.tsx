@@ -9,7 +9,7 @@ import type { BookingSchedule } from "@/modules/booking/availability";
 import { stayQuery } from "@/modules/booking/stay-selection";
 import { DAY, localParts, localStart } from "@/modules/booking/time";
 import type { HomeRoom } from "@/modules/catalog/catalog";
-import { BOOKING_SLOTS, bookingSlot } from "@/modules/catalog/settings";
+import { BOOKING_SLOTS, bookingOption, comboDiscount, optionForSlots, THREE_SLOT_DISCOUNT_PERCENT, type SlotCode } from "@/modules/catalog/settings";
 import { money } from "@/modules/pricing/pricing";
 import { StayDatePicker } from "./stay-pickers";
 
@@ -93,33 +93,64 @@ export function HomeBooking({ locale, rooms, today, max, initial, initialRoom, i
 }) {
   const [date, setDate] = useState(initial.date);
   const [roomId, setRoomId] = useState(initialRoom);
-  const [code, setCode] = useState(initialSlot);
+  const [codes, setCodes] = useState<readonly SlotCode[]>(() => bookingOption(initialSlot ?? "")?.slots ?? []);
   const { slots, failed, retry } = useSchedule(date, initial);
   const room = rooms.find((item) => item.id === roomId);
-  const slot = code ? bookingSlot(code) : undefined;
-  const offer = slots?.find((item) => item.code === slot?.code)?.rooms?.find((item) => item.id === room?.id);
-  const amount = offer?.available ? offer.amount : null;
+  const choice = optionForSlots(codes);
+  const offers = codes.map((code) => slots?.find((item) => item.code === code)?.rooms?.find((item) => item.id === room?.id));
+  const gross = codes.length && offers.every((offer) => offer?.available && offer.amount !== null)
+    ? offers.reduce((sum, offer) => sum + (offer?.amount ?? 0), 0) : null;
+  const quoted = choice && gross !== null ? gross - comboDiscount(choice.code, gross) : null;
+  const bundleKey = room && choice && codes.length > 1 && quoted !== null ? [date, room.id, choice.code, quoted].join(":") : "";
+  const [checked, setChecked] = useState<{ key: string; ok: boolean }>();
+  useEffect(() => {
+    if (!bundleKey) return;
+    const [selectedDate, selectedRoom, selectedCode, estimated] = bundleKey.split(":");
+    const selected = bookingOption(selectedCode);
+    if (!selected) return;
+    const time = selected.time;
+    const abort = new AbortController();
+    async function verify() {
+      try {
+        const response = await fetch("/api/quotes", {
+          method: "POST", signal: abort.signal, headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ date: selectedDate, roomId: selectedRoom, package: selectedCode, time }),
+        });
+        const result = await response.json();
+        if (!abort.signal.aborted) setChecked({ key: bundleKey, ok: response.ok && result.amount === Number(estimated) });
+      } catch {
+        if (!abort.signal.aborted) setChecked({ key: bundleKey, ok: false });
+      }
+    }
+    void verify();
+    const timer = window.setInterval(verify, 10000);
+    return () => { abort.abort(); window.clearInterval(timer); };
+  }, [bundleKey]);
   const base = "/" + locale;
   const t = (vi: string, en: string) => message(locale, vi, en);
   const start = +localStart(today, "00:00");
   const week = Math.floor((+localStart(date, "00:00") - start) / (7 * DAY));
   const days = Array.from({ length: 7 }, (_, index) => localParts(new Date(start + (week * 7 + index) * DAY)).date)
     .filter((day) => day <= max);
-  const selected = room && slot && amount !== null ? { room, slot, amount } : undefined;
+  const selected = room && choice && gross !== null && quoted !== null ? { room, choice, gross, amount: quoted } : undefined;
+  const ready = Boolean(selected && (!bundleKey || checked?.key === bundleKey && checked.ok));
+  const adjacent = Boolean(choice) || codes.length < 2;
+  const hasEstimate = gross !== null && room && codes.length > 0;
+  const failedQuote = bundleKey && checked?.key === bundleKey && !checked.ok;
 
   function selectDay(next: string) {
     if (next === date) return;
     setDate(next);
-    setCode(undefined);
+    setCodes([]);
     putSelection(next, roomId);
   }
 
   function chooseRoom(event: MouseEvent<HTMLAnchorElement>, next: string) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (next !== roomId) setCode(undefined);
+    if (next !== roomId) setCodes([]);
     setRoomId(next);
-    putSelection(date, next, next === roomId ? code : undefined);
+    putSelection(date, next, next === roomId ? choice?.code : undefined);
     const calendar = document.getElementById("dat-phong");
     calendar?.focus({ preventScroll: true });
     calendar?.scrollIntoView({ block: "start" });
@@ -162,7 +193,8 @@ export function HomeBooking({ locale, rooms, today, max, initial, initialRoom, i
     <section id="dat-phong" className="content home-booking" aria-labelledby="home-booking-title" tabIndex={-1}>
       <div className="section-heading home-booking-heading">
         <div><h2 id="home-booking-title">{t("Lịch đặt phòng", "Booking calendar")}</h2>
-          <p className="muted">{t("Chọn ngày rồi chọn một khung giờ còn trống.", "Choose a date and an available time slot.")}</p></div>
+          <p className="muted">{t("Chọn các ca liền nhau. Giảm " + THREE_SLOT_DISCOUNT_PERCENT + "% khi đặt đủ ba ca.",
+            "Choose consecutive slots. Save " + THREE_SLOT_DISCOUNT_PERCENT + "% when you book all three.")}</p></div>
         <StayDatePicker locale={locale} date={date} min={today} max={max} onChange={selectDay} />
       </div>
       <div className="booking-days" role="group" aria-label={t("Chọn ngày nhanh", "Choose a date")}>
@@ -184,13 +216,20 @@ export function HomeBooking({ locale, rooms, today, max, initial, initialRoom, i
                 const entry = slots?.find((row) => row.code === option.code);
                 const quote = entry?.rooms?.find((row) => row.id === item.id);
                 const available = Boolean(quote?.available && quote.amount !== null);
-                const chosen = available && roomId === item.id && code === option.code;
+                const chosen = roomId === item.id && codes.includes(option.code);
                 const price = available && quote?.amount != null ? money(quote.amount, locale) : null;
                 const state = !slots ? failed ? t("Chưa có dữ liệu", "No data") : t("Đang kiểm tra", "Checking")
                   : entry?.rooms === null ? t("Đã đóng", "Closed") : t("Hết chỗ", "Unavailable");
                 return <button type="button" className="booking-slot" key={option.code} aria-pressed={chosen}
-                  disabled={!available} aria-label={[item.name, option.time + "–" + option.end, price ?? state].join(" · ")}
-                  onClick={() => { setRoomId(item.id); setCode(option.code); putSelection(date, item.id, option.code); }}>
+                  disabled={!available && !chosen} aria-label={[item.name, option.time + "–" + option.end, price ?? state].join(" · ")}
+                  onClick={() => {
+                    const next = roomId === item.id
+                      ? chosen ? codes.filter((code) => code !== option.code) : [...codes, option.code]
+                      : [option.code];
+                    setRoomId(item.id);
+                    setCodes(next);
+                    putSelection(date, item.id, optionForSlots(next)?.code);
+                  }}>
                   <span><strong>{option.time}–{option.end}</strong>
                     {option.code === "OVERNIGHT" && <small>{t("Trả hôm sau", "Next-day checkout")}</small>}</span>
                   <span>{price ?? state}{chosen && <Check size={15} aria-hidden />}</span>
@@ -201,22 +240,37 @@ export function HomeBooking({ locale, rooms, today, max, initial, initialRoom, i
         </div>
 
         <div className="booking-summary-wrap">
-          <aside className="booking-summary" aria-labelledby="booking-summary-title" data-active={Boolean(selected)}>
+          <aside className="booking-summary" aria-labelledby="booking-summary-title" data-active={Boolean(hasEstimate)}
+            data-discounted={Boolean(selected && selected.amount < selected.gross)}>
             <h3 id="booking-summary-title">{t("Chi tiết đặt phòng", "Your stay")}</h3>
             <div className="booking-summary-detail" role="status" aria-atomic="true">
-              {selected ? <>
-                <strong>{selected.room.name}</strong>
-                <p>{weekday(date, locale) + " " + dayMonth(date)} ·{" "}
-                  {selected.slot.time}–{selected.slot.end}
-                  {selected.slot.code === "OVERNIGHT" && " " + t("hôm sau", "next day")}</p>
-              </> : <p>{slot && room ? t("Ca vừa chọn hiện chưa thể đặt.", "This slot is currently unavailable.")
-                : room ? t("Chọn một ca của ", "Select a slot for ") + room.name
-                  : t("Chọn phòng và khung giờ.", "Select a room and time slot.")}</p>}
-              <div className="booking-total"><span>{t("Tổng tạm tính", "Estimated total")}</span>
-                <strong>{selected ? money(selected.amount, locale) : "—"}</strong></div>
+              {room && codes.length > 0 ? <>
+                <strong>{room.name}</strong>
+                <p>{weekday(date, locale) + " " + dayMonth(date)} · {codes.length === 1 && choice
+                  ? choice.time + "–" + choice.end + (choice.slots.some((code) => code === "OVERNIGHT") ? " " + t("hôm sau", "next day") : "")
+                  : codes.length + t(" ca đã chọn", " slots selected")}</p>
+              </> : <p>{room ? t("Chọn một ca của ", "Select a slot for ") + room.name
+                : t("Chọn phòng và khung giờ.", "Select a room and time slot.")}</p>}
+              {hasEstimate && codes.length > 1 && !adjacent &&
+                <p className="combo-note">{t("Thêm ca tối để đặt liền mạch.", "Add the evening slot for a continuous stay.")}</p>}
+              {failedQuote && <p className="combo-note">{t("Chưa thể xác nhận combo. Vui lòng chọn lại ca hoặc ngày khác.",
+                "This combination is unavailable. Choose another time or date.")}</p>}
+              {!failedQuote && bundleKey && !ready && <p className="combo-note">{t("Đang xác nhận combo…", "Checking your combination…")}</p>}
+              {codes.length > 0 && gross === null && <p className="combo-note">{t("Một ca chưa sẵn sàng. Chọn lại ca để tiếp tục.", "A selected slot is unavailable. Update your selection.")}</p>}
+              <div className="booking-total">
+                <span>{t("Tổng tạm tính", "Estimated total")}</span>
+                <div className="booking-total-prices">
+                  {selected && selected.amount < selected.gross && <del aria-label={t("Giá gốc", "Original price") + " " + money(selected.gross, locale)}>{money(selected.gross, locale)}</del>}
+                  <strong>{hasEstimate ? money(selected?.amount ?? gross, locale) : "—"}</strong>
+                </div>
+              </div>
+              {selected && selected.amount < selected.gross && <p className="booking-saving">
+                <span>−{THREE_SLOT_DISCOUNT_PERCENT}%</span>
+                {t("Tiết kiệm ", "You save ") + money(selected.gross - selected.amount, locale)}
+              </p>}
             </div>
-            {selected ? <Link className="button booking-next" href={base + "/book?" + stayQuery({
-              date, time: selected.slot.time, package: selected.slot.code,
+            {selected && ready ? <Link className="button booking-next" href={base + "/book?" + stayQuery({
+              date, time: selected.choice.time, package: selected.choice.code,
             }) + "&roomId=" + encodeURIComponent(selected.room.id)}>
               {t("Tiếp tục đặt", "Continue booking")} <ArrowRight size={16} aria-hidden />
             </Link> : <button className="button booking-next" disabled>{t("Tiếp tục đặt", "Continue booking")}</button>}

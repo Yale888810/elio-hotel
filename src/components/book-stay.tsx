@@ -6,7 +6,7 @@ import { HoldForm } from "./hold-form";
 import { StayForm } from "./stay-form";
 import { useLiveStay } from "./use-live-stay";
 import { errorMessage, message, type Locale } from "@/lib/locale";
-import type { StayConfig } from "@/modules/catalog/settings";
+import { bookingOption, type StayConfig } from "@/modules/catalog/settings";
 import type { InitialSearch } from "@/modules/booking/search";
 import { timeLabel } from "@/modules/booking/time";
 
@@ -20,6 +20,7 @@ export function BookStay({ locale, configs, initial, roomId }: { locale: Locale;
   const [voucherError, setVoucherError] = useState("");
   const [edit, setEdit] = useState(false);
   const [accepted, setAccepted] = useState({ key: live.key, amount: initialRoom?.amount });
+  const combo = (bookingOption(live.stay.package)?.slots.length ?? 0) > 1;
   const room = live.result?.rooms.find((item) => item.id === selected);
   const t = (vi: string, en: string) => message(locale, vi, en);
   const needsPriceAcceptance = accepted.key === live.key && accepted.amount !== room?.amount;
@@ -54,17 +55,18 @@ export function BookStay({ locale, configs, initial, roomId }: { locale: Locale;
   }
 
   return <div className="review-stay">
-    <button className="text-link edit-stay-toggle" type="button" aria-expanded={edit} onClick={() => setEdit((value) => !value)}>
+    {!combo && <button className="text-link edit-stay-toggle" type="button" aria-expanded={edit} onClick={() => setEdit((value) => !value)}>
       {edit ? t("Đóng chọn thời gian", "Close time selection") : t("Chỉnh thời gian", "Edit time")}
-    </button>
-    {edit && <div className="inline-search"><StayForm locale={locale} configs={configs} stay={live.stay} action={"/" + locale + "/book"}
+    </button>}
+    {edit && !combo && <div className="inline-search"><StayForm locale={locale} configs={configs} stay={live.stay} action={"/" + locale + "/book"}
       roomId={selected} now={live.now} change={live.choose}
       label={t("Xong", "Done")} submit={() => setEdit(false)} /></div>}
     <div className="checkout-layout">
       <div className="review-summary" aria-busy={live.pending}>
         {room && live.result && room.amount !== null && <BookingDetails locale={locale} detail={{
           roomName: room.name, roomCode: room.code, startAt: live.result.startAt, endAt: live.result.endAt, amount: applied?.amount ?? room.amount,
-          baseAmount: applied?.baseAmount ?? room.baseAmount ?? undefined, surcharge: applied?.surcharge ?? room.surcharge, discount: applied?.discount,
+          baseAmount: applied?.baseAmount ?? room.baseAmount ?? undefined, surcharge: applied?.surcharge ?? room.surcharge, discount: applied?.discount ?? room.discount,
+          combo,
           image: room.imageId ? "/api/room-images/" + room.imageId : room.type === "serein" ? "/images/serein.webp" : room.type === "lumiere" ? "/images/lumiere.webp" : null,
         }} />}
         {live.pending && <p role="status">{t("Đang kiểm tra giá và phòng…", "Checking price and availability…")}</p>}
@@ -85,7 +87,7 @@ export function BookStay({ locale, configs, initial, roomId }: { locale: Locale;
             setAccepted({ key: live.key, amount: room.amount });
           }}>{t("Xác nhận giá mới", "Accept updated price")}</button>
         </div>}
-        {live.ready && room?.available && <div className="voucher-entry">
+        {!combo && live.ready && room?.available && <div className="voucher-entry">
           <label>{t("Mã voucher", "Voucher code")} <input maxLength={24} value={voucherText} onChange={(event) => setVoucherText(event.target.value)} /></label>
           <button type="button" className="text-link" disabled={voucherBusy || voucherText.trim().length < 3} onClick={() => void applyVoucher()}>{t("Áp dụng", "Apply")}</button>
           {applied && <button type="button" className="text-link" onClick={() => setDiscount(undefined)}>{t("Bỏ voucher", "Remove voucher")}</button>}

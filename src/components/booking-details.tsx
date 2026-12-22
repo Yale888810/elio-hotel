@@ -5,7 +5,7 @@ import { money } from "@/modules/pricing/pricing";
 
 export function BookingDetails({ locale, detail }: { locale: Locale; detail: {
   roomName: string; roomCode: string; startAt: Date | string; endAt: Date | string; amount: number;
-  image?: string | null; baseAmount?: number; surcharge?: number; discount?: number;
+  image?: string | null; baseAmount?: number; surcharge?: number; discount?: number; combo?: boolean;
 } }) {
   const t = (vi: string, en: string) => message(locale, vi, en);
   const minutes = Math.round((+new Date(detail.endAt) - +new Date(detail.startAt)) / MINUTE);
@@ -21,7 +21,7 @@ export function BookingDetails({ locale, detail }: { locale: Locale; detail: {
       <div><dt>{t("Múi giờ", "Time zone")}</dt><dd>GMT+7 · {t("Việt Nam", "Vietnam")}</dd></div>
       {detail.baseAmount !== undefined && <div><dt>{t("Giá phòng", "Base price")}</dt><dd>{money(detail.baseAmount, locale)}</dd></div>}
       {Boolean(detail.surcharge) && <div><dt>{t("Phụ thu", "Surcharge")}</dt><dd>{money(detail.surcharge!, locale)}</dd></div>}
-      {Boolean(detail.discount) && <div><dt>Voucher</dt><dd>−{money(detail.discount!, locale)}</dd></div>}
+      {Boolean(detail.discount) && <div><dt>{detail.combo ? t("Giảm giá combo", "Combo saving") : "Voucher"}</dt><dd>−{money(detail.discount!, locale)}</dd></div>}
       <div className="total"><dt>{t("Tổng giá", "Total price")}</dt><dd>{money(detail.amount, locale)}</dd></div>
     </dl>
   </section>;

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { localStart, MINUTE, BOOKING_HORIZON } from "@/modules/booking/time";
 import { availableTimes, stayQuery, urlStay } from "@/modules/booking/stay-selection";
-import { bookingSlot, type StayConfig, type StayRequest } from "@/modules/catalog/settings";
+import { bookingOption, type StayConfig, type StayRequest } from "@/modules/catalog/settings";
 import type { Availability, InitialSearch } from "@/modules/booking/search";
 
 export function useLiveStay(initial: InitialSearch, configs: StayConfig[]) {
@@ -22,7 +22,7 @@ export function useLiveStay(initial: InitialSearch, configs: StayConfig[]) {
   if (valid && config) {
     try {
       const startAt = localStart(stay.date, stay.time);
-      const slot = bookingSlot(config.code);
+      const slot = bookingOption(config.code);
       if (slot && +startAt <= +now + BOOKING_HORIZON) endAt = new Date(+startAt + slot.durationMinutes * MINUTE).toISOString();
     } catch {
       // The date control can be temporarily incomplete.

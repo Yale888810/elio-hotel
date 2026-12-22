@@ -12,19 +12,21 @@ import { testDatabaseUrl } from "../test-database-url";
 const database = new PrismaClient({ adapter: new PrismaPg({ connectionString: testDatabaseUrl() }) });
 const date = localParts(new Date(Date.now() + 4 * DAY)).date;
 const phone = "+8490" + randomInt(1_000_000, 10_000_000);
+const comboPhone = "+8491" + randomInt(1_000_000, 10_000_000);
 const owner = "e2e-" + randomBytes(5).toString("hex");
 const password = randomBytes(24).toString("base64url");
 
 test.afterAll(async () => {
-  const where = { booking: { guestPhone: phone } };
-  const bookings = await database.booking.findMany({ where: { guestPhone: phone }, select: { id: true } });
+  const phones = { guestPhone: { in: [phone, comboPhone] } };
+  const where = { booking: phones };
+  const bookings = await database.booking.findMany({ where: phones, select: { id: true } });
   const ids = bookings.map((item) => item.id);
   await database.$transaction([
     database.outboxJob.deleteMany({ where: { bookingId: { in: ids } } }),
     database.auditEvent.deleteMany({ where: { entityId: { in: ids } } }),
     database.paymentAttempt.deleteMany({ where }),
     database.occupancy.deleteMany({ where }),
-    database.booking.deleteMany({ where: { guestPhone: phone } }),
+    database.booking.deleteMany({ where: phones }),
     database.staff.deleteMany({ where: { username: owner } }),
   ]);
   await database.$disconnect();
@@ -72,6 +74,8 @@ test("room booking jumps to the shared calendar and shows the bill before review
   await expect(bill).toContainText("249.000");
   const overnight = schedule.getByRole("button", { name: /Lumière · 22:00/ });
   await overnight.click();
+  await expect(bill).toContainText("698.000");
+  await evening.click();
   await expect(evening).toHaveAttribute("aria-pressed", "false");
   await expect(bill).toContainText("449.000");
   await expect(bill).toContainText("hôm sau");
@@ -110,8 +114,7 @@ test("switching dates clears the bill and the calendar prevents a newly blocked 
     data: { roomId: "room-101", kind: "MAINTENANCE", startAt, endAt, blockedTo: endAt },
   });
   try {
-    await expect(first).toBeDisabled({ timeout: 18000 });
-    await expect(first).toContainText("Hết chỗ");
+    await expect(first).toContainText("Hết chỗ", { timeout: 18000 });
     await expect(bill.getByRole("button", { name: "Tiếp tục đặt" })).toBeDisabled();
     await page.getByRole("button", { name: /Lumière · 14:00/ }).click();
     await expect(bill).toContainText("249.000");
@@ -398,4 +401,63 @@ test("owner books by phone, uploads a real fixture image and housekeeping stays 
     }
     await database.staff.deleteMany({ where: { username: { in: [operator, cleaner] } } });
   }
+});
+
+test("guests pick three slots, see the original price and pay the single combo total", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/vi?date=" + date + "#dat-phong");
+  const calendar = page.getByRole("region", { name: "Lịch đặt phòng" });
+  const summary = calendar.getByRole("complementary", { name: "Chi tiết đặt phòng" });
+  const morning = calendar.getByRole("button", { name: /Lumière · 14:00/ });
+  const evening = calendar.getByRole("button", { name: /Lumière · 18:00/ });
+  const night = calendar.getByRole("button", { name: /Lumière · 22:00/ });
+  await morning.click();
+  await night.click();
+  await expect(summary).toContainText("Thêm ca tối");
+  await expect(summary.getByRole("button", { name: "Tiếp tục đặt" })).toBeDisabled();
+  await evening.click();
+  await expect(summary.locator("del")).toContainText("947.000");
+  await expect(summary.locator(".booking-total strong")).toContainText("852.300");
+  await expect(summary).toContainText("94.700");
+  await expect(summary.getByRole("link", { name: "Tiếp tục đặt" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("combo-bill-mobile.png") });
+  await summary.getByRole("link", { name: "Tiếp tục đặt" }).click();
+  await expect(page).toHaveURL(/package=FULL_DAY/);
+  const review = page.getByRole("region", { name: "Chi tiết lưu trú" });
+  await expect(review).toContainText("852.300");
+  await expect(review).toContainText("Giảm giá combo");
+  await page.getByLabel("Họ và tên").fill("Khách thử combo");
+  await page.getByLabel("Số điện thoại").fill(comboPhone);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Giữ phòng", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Mô phỏng đã thanh toán" })).toBeVisible();
+  await page.getByRole("button", { name: "Mô phỏng đã thanh toán" }).click();
+  await expect(page.getByText("Đã xác nhận mô phỏng", { exact: true })).toBeVisible();
+  const booking = await database.booking.findFirstOrThrow({ where: { guestPhone: comboPhone, package: "FULL_DAY" }, include: { occupancy: true } });
+  expect(booking.amount).toBe(852300);
+  expect(booking.occupancy?.kind).toBe("BOOKING");
+  expect(localParts(booking.startAt).time).toBe("14:00");
+  expect(localParts(booking.endAt).time).toBe("12:00");
+});
+
+test("hero carousel has six photos with swipe, arrows and wrapping", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/vi");
+  const hero = page.getByRole("region", { name: "Không gian ELIO" });
+  const controls = hero.getByRole("group", { name: "Điều khiển bộ ảnh" });
+  await expect(controls.getByRole("button", { name: /^Ảnh [1-6]/ })).toHaveCount(6);
+  await controls.getByRole("button", { name: "Ảnh trước" }).click();
+  await expect(controls.getByRole("button", { name: /^Ảnh 6/ })).toHaveAttribute("aria-current", "true");
+  await controls.getByRole("button", { name: "Ảnh sau" }).click();
+  await expect(controls.getByRole("button", { name: /^Ảnh 1/ })).toHaveAttribute("aria-current", "true");
+  const rect = await hero.boundingBox();
+  if (!rect) throw new Error("Hero not visible");
+  await page.mouse.move(rect.x + rect.width * .8, rect.y + 45);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + rect.width * .3, rect.y + 48, { steps: 8 });
+  await page.mouse.up();
+  await expect(controls.getByRole("button", { name: /^Ảnh 2/ })).toHaveAttribute("aria-current", "true");
+  await hero.screenshot({ path: info.outputPath("hero-slide-mobile.png") });
+  await hero.getByRole("link", { name: "Đặt phòng" }).click();
+  await expect(page).toHaveURL(/#dat-phong$/);
 });

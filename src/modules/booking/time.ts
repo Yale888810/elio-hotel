@@ -1,4 +1,4 @@
-import { bookingSlot, HOTEL_ZONE, type StayConfig, type StayRequest } from "@/modules/catalog/settings";
+import { bookingOption, HOTEL_ZONE, type StayConfig, type StayRequest } from "@/modules/catalog/settings";
 import { Problem } from "@/lib/problem";
 
 export const MINUTE = 60_000;
@@ -13,7 +13,7 @@ export function localParts(instant: Date) {
 }
 
 export function timeSlots(config: StayConfig) {
-  const fixed = bookingSlot(config.code);
+  const fixed = bookingOption(config.code);
   if (fixed) return [fixed.time];
   const slots: string[] = [];
   for (let minute = config.firstStartMinute; minute <= config.lastStartMinute; minute += config.stepMinutes) {
@@ -35,7 +35,7 @@ export function stayWindow(
   request: StayRequest, config: StayConfig, bufferMinutes: number, now: Date, horizon = BOOKING_HORIZON,
 ) {
   const startAt = localStart(request.date, request.time);
-  const fixed = bookingSlot(request.package);
+  const fixed = bookingOption(request.package);
   if (!fixed || config.code !== fixed.code || startAt <= now || +startAt > +now + Math.min(horizon, BOOKING_HORIZON) || request.time !== fixed.time) {
     throw new Problem("INVALID_START", 422);
   }
