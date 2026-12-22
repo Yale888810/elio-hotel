@@ -9,7 +9,7 @@ Bản trên nhánh `release/next` dùng hai phòng và ba ca cố định. Xem [
 | Kiểm tra source | Lint, typecheck, build, 9 unit và 14 tích hợp PostgreSQL đều đạt. |
 | Trình duyệt | 22 kịch bản Chromium đạt. Dashboard được kiểm tra ở 1440px trên Chromium và 390px trên WebKit. Tạo voucher từ dashboard và báo giá giảm đúng 15.000đ trên DB thử. Kịch bản Pancake qua kiểm tra sai mã, sai số tiền, báo có lặp, quá hạn và checkout tự chuyển trạng thái. |
 | Bản production cục bộ | Smoke test đạt với nhận đặt đã đóng, MFA và ghi tiền thủ công trên DB thử. Compose đã qua kiểm tra cấu hình. VPS chưa được cấp. |
-| Email | Kiểm thử tạo và xử lý ba mốc trên database thử. Email nhận phòng chỉ được gửi khi đủ điều kiện xem mã, chứa liên kết đến đơn. Gmail SMTP đã xác thực TLS và chấp nhận một thư kiểm tra gửi về địa chỉ chủ. Cấu hình VPS và nghiệm thu nhận thư trên domain thật còn chờ triển khai. |
+| Email | Kiểm thử tạo và xử lý ba mốc trên database thử. Email nhận phòng chỉ được gửi khi đủ điều kiện xem mã, chứa liên kết đến đơn. Gmail SMTP đã xác thực TLS và chủ khách sạn đã xác nhận thư kiểm tra vào hộp thư đến. Nghiệm thu email tự động từ đơn đặt phòng trên domain thật còn chờ triển khai. |
 
 Review hàng đợi trong [booking-mail.ts](src/modules/mail/booking-mail.ts), nghiệp vụ lên lịch trong [jobs.ts](src/modules/mail/jobs.ts) và các ca tại [operations.test.ts](tests/integration/operations.test.ts). SMTP xử lý thử lại theo lease. Nếu máy dừng sau khi máy chủ mail đã chấp nhận thư, lần thử lại dùng cùng Message-ID. Cần nghiệm thu thư ở inbox trước khi mở bán. Khách vãng lai đổi thiết bị cần quy trình tra cứu đã xác minh hoặc đơn đã lưu vào tài khoản.
 

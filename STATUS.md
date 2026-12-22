@@ -4,7 +4,7 @@
 
 - Owner có lối tắt vào lịch, mã nhận phòng, voucher và đối soát. Dashboard hiển thị hàng đợi email và số thư đang chờ thử lại.
 - Worker ghi email khi giữ phòng, khi xác nhận thanh toán và khi quyền xem PIN có hiệu lực. Email dẫn về trang đơn đã xác thực. Ba mốc đã được kiểm tra bằng PostgreSQL test và bản `.eml` cục bộ. Khách đặt online trên bản public cần điền email.
-- Gmail SMTP của ELIO đã xác thực qua TLS trên máy Windows và chấp nhận một thư kiểm tra gửi về hộp thư của chủ. Cấu hình trên VPS và nghiệm thu nhận thư trên domain thật vẫn chờ máy chủ.
+- Gmail SMTP của ELIO đã xác thực qua TLS trên máy Windows. Chủ khách sạn xác nhận thư kiểm tra đã vào hộp thư đến. Nghiệm thu email tự động từ đơn đặt phòng trên domain thật chờ máy chủ.
 - Cấu hình Compose có SMTP và khởi tạo catalog hai phòng trên VPS mới khi nhận đặt còn đóng. Đã kiểm tra cấu hình, build và smoke test bản production trên Windows. Chưa có VPS để triển khai qua VinaHost.
 - Pancake đã qua kịch bản QR theo đơn và báo có mô phỏng. Bản thật chờ dữ liệu QR động và nguồn báo có được Pancake xác nhận cho website ngoài Webcake. [Nghiệm thu và triển khai](deploy/RUNBOOK.md)
 
