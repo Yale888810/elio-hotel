@@ -1,13 +1,14 @@
 import { cookies } from "next/headers";
 import { failure, response } from "@/lib/http";
-import { bookingSummary, guestBooking, guestCookie } from "@/modules/booking/holds";
+import { guestBooking, guestCookie } from "@/modules/booking/holds";
+import { guestView } from "@/modules/booking/guest-view";
 import { bookingIdInput } from "@/modules/booking/input";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const id = bookingIdInput.parse((await params).id);
     const booking = await guestBooking(id, (await cookies()).get(guestCookie(id))?.value);
-    return response({ ...bookingSummary(booking), roomName: booking.room.roomType.name, roomCode: booking.room.code });
+    return response(await guestView(booking));
   } catch (error) {
     return failure(error);
   }

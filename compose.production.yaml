@@ -1,0 +1,105 @@
+name: elio-hotel
+
+x-app-env: &app-env
+  NODE_ENV: production
+  TRUST_CADDY: "true"
+  APP_MODE: ${ELIO_APP_MODE:-staging}
+  PUBLIC_URL: ${PUBLIC_URL:?Set the intended site URL}
+  DATABASE_URL: postgresql://${POSTGRES_USER:-elio}:${POSTGRES_PASSWORD:?Set a strong hexadecimal password}@db:5432/${POSTGRES_DB:-elio}
+  APP_SECRET: ${APP_SECRET:?Set a 64-character hexadecimal secret}
+  BOOKING_OPEN: ${BOOKING_OPEN:-false}
+  PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-disabled}
+  LOCK_PROVIDER: ${LOCK_PROVIDER:-disabled}
+  IMAGE_VOLUME: /app/volume
+  SEPAY_LIVE_VERIFIED: ${SEPAY_LIVE_VERIFIED:-false}
+  SEPAY_AUTH: ${SEPAY_AUTH:-}
+  SEPAY_WEBHOOK_SECRET: ${SEPAY_WEBHOOK_SECRET:-}
+  SEPAY_ACCOUNT_MATCH: ${SEPAY_ACCOUNT_MATCH:-}
+  SEPAY_EXPECTED_ACCOUNT: ${SEPAY_EXPECTED_ACCOUNT:-}
+  SEPAY_EXPECTED_SUBACCOUNT: ${SEPAY_EXPECTED_SUBACCOUNT:-}
+  SEPAY_QR_BANK: ${SEPAY_QR_BANK:-}
+  SEPAY_QR_ACCOUNT: ${SEPAY_QR_ACCOUNT:-}
+
+x-app: &app
+  image: elio-hotel:${ELIO_IMAGE_TAG:-local}
+  build: .
+  restart: unless-stopped
+  environment: *app-env
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-elio}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a database password}
+      POSTGRES_DB: ${POSTGRES_DB:-elio}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+  web:
+    <<: *app
+    depends_on:
+      db: { condition: service_healthy }
+    volumes:
+      - room-images:/app/volume
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 35s
+  worker:
+    <<: *app
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      <<: *app-env
+      WORKER_HEARTBEAT: /app/heartbeat/ready
+    command: ["node", "--import", "tsx", "scripts/worker.ts"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "try{process.exit(Date.now()-require('node:fs').statSync('/app/heartbeat/ready').mtimeMs<60000?0:1)}catch{process.exit(1)}"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 40s
+  migrate:
+    <<: *app
+    profiles: [tools]
+    restart: "no"
+    command: ["node", "node_modules/prisma/build/index.js", "migrate", "deploy"]
+    depends_on:
+      db: { condition: service_healthy }
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      web: { condition: service_healthy }
+    environment:
+      CADDY_SITE: ${CADDY_SITE:-:80}
+    ports:
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8088}:80"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  db-data:
+  room-images:
+  caddy-data:
+  caddy-config:

@@ -18,6 +18,13 @@ export function message(locale: Locale, vi: string, en: string) {
 
 export function errorMessage(locale: Locale, code: string) {
   const messages: Record<string, [string, string]> = {
+    NETWORK: ["Mất kết nối. Vui lòng thử lại.", "Connection lost. Please try again."],
+    VERSION_CONFLICT: ["Dữ liệu vừa thay đổi. Hãy tải thông tin mới và kiểm tra lại.", "The record changed. Refresh and review again."],
+    VOUCHER_UNAVAILABLE: ["Voucher đã hết hạn, hết lượt hoặc không áp dụng cho lựa chọn này.", "The voucher expired, reached its limit, or does not apply to this stay."],
+    ORDER_CLOSED: ["Elio chưa mở nhận đặt phòng qua web.", "Online booking is currently closed."],
+    RATE_LIMIT: ["Vui lòng đợi trước khi thử lại.", "Please wait before trying again."],
+    INVALID_STATE: ["Thao tác không phù hợp với trạng thái hiện tại.", "This action is unavailable in the current state."],
+    PAYMENT_REVIEW: ["Giao dịch cần nhân viên đối soát.", "The payment needs staff review."],
     INVALID_INPUT: ["Vui lòng kiểm tra các thông tin đã nhập.", "Check the information you entered."],
     INVALID_START: ["Giờ nhận phòng đã qua hoặc nằm ngoài khung đặt. Hãy chọn giờ khác.", "This time has passed or is outside the booking window. Choose a different time."],
     NOT_FOUND: ["Không tìm thấy thông tin trong phiên này.", "We couldn't find these details in this session."],

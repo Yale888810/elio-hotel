@@ -1,3 +1,5 @@
+import { RecoveryForm } from "@/components/recovery-form";
+import { localPreview } from "@/lib/env";
 import { localeFrom, message } from "@/lib/locale";
 
 export default async function Lookup({ params }: { params: Promise<{ locale: string }> }) {
@@ -10,5 +12,6 @@ export default async function Lookup({ params }: { params: Promise<{ locale: str
       <label>{t("Mã lượt giữ", "Hold reference")}<input name="id" required minLength={36} maxLength={36} autoComplete="off" /></label>
       <button className="button w-fit">{t("Xem lượt giữ", "View hold")}</button>
     </form>
+    <RecoveryForm locale={locale} local={localPreview()} />
   </div>;
 }

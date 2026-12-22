@@ -30,10 +30,10 @@ export function localStart(date: string, time: string) {
 }
 
 export function stayWindow(
-  request: StayRequest, config: StayConfig, bufferMinutes: number, now: Date,
+  request: StayRequest, config: StayConfig, bufferMinutes: number, now: Date, horizon = BOOKING_HORIZON,
 ) {
   const startAt = localStart(request.date, request.time);
-  if (startAt <= now || startAt.valueOf() > now.valueOf() + BOOKING_HORIZON || !timeSlots(config).includes(request.time)) {
+  if (startAt <= now || startAt.valueOf() > now.valueOf() + horizon || !timeSlots(config).includes(request.time)) {
     throw new Problem("INVALID_START", 422);
   }
   const endAt = new Date(startAt.valueOf() + config.durationMinutes * MINUTE);

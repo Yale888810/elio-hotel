@@ -8,14 +8,18 @@ export const stayInput = z.object({
 });
 
 export const roomInput = stayInput.extend({ roomId: z.string().min(1).max(64) });
-const phone = z.string().trim().max(32)
+export const guestPhone = z.string().trim().max(32)
   .transform((value) => value.replace(/[\s().-]/g, ""))
   .transform((value) => /^0\d{9}$/.test(value) ? "+84" + value.slice(1) : value)
   .pipe(z.string().regex(/^\+[1-9]\d{7,14}$/));
 
+export const voucherInput = z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{3,24}$/).optional();
+
 export const holdInput = roomInput.extend({
   name: z.string().trim().min(2).max(100),
-  phone,
+  phone: guestPhone,
+  recoveryEmail: z.email().max(254).transform((e) => e.toLowerCase()).optional(),
+  voucher: voucherInput,
   expectedAmount: z.number().int().positive(),
   acceptedPolicy: z.literal(true),
 });

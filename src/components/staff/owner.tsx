@@ -1,0 +1,149 @@
+"use client";
+
+import { useState } from "react";
+import type { ownerConfig } from "@/modules/operations/config";
+import type { report } from "@/modules/operations/report";
+import { money } from "@/modules/pricing/pricing";
+import { field, RoomPicker, StaffForm, staffRequest } from "./forms";
+
+type Settings = Awaited<ReturnType<typeof ownerConfig>>;
+
+export function OwnerConsole({ initial, date }: { initial: Settings; date: string }) {
+  const [data, setData] = useState(initial);
+  const [summary, setSummary] = useState<Awaited<ReturnType<typeof report>>>();
+  async function reload() {
+    setData(await staffRequest("/api/staff/config"));
+  }
+
+  async function save(change: object) {
+    await staffRequest("/api/staff/config", { revision: data.branch.policyRevision, change }, "PATCH");
+    await reload();
+  }
+
+  async function send(path: string, body: object) {
+    const answer = await staffRequest(path, body);
+    await reload();
+    return answer;
+  }
+
+  const branch = data.branch;
+  return <section className="owner-console">
+    <h2>Quản lý khách sạn</h2>
+    <div className="staff-quick">
+      <details><summary>Cấu hình và liên hệ</summary>
+        <StaffForm send={(f) => save({ kind: "hotel", buffer: Number(field(f, "buffer")), horizon: Number(field(f, "horizon")),
+          phone: field(f, "phone"), email: field(f, "email"), policyVi: field(f, "vi"), policyEn: field(f, "en") })}>
+          <label>Đệm dọn (phút)<input name="buffer" type="number" min="0" max="180" defaultValue={branch.cleaningBufferMinutes} required /></label>
+          <label>Ngày đặt trước tối đa<input name="horizon" type="number" min="1" max="180" defaultValue={branch.horizonDays} required /></label>
+          <label>Điện thoại hỗ trợ<input name="phone" defaultValue={branch.contactPhone ?? ""} maxLength={32} /></label>
+          <label>Email hỗ trợ<input name="email" type="email" defaultValue={branch.contactEmail ?? ""} /></label>
+          <label>Chính sách VI<textarea name="vi" defaultValue={branch.policyVi ?? ""} maxLength={4000} /></label>
+          <label>Chính sách EN<textarea name="en" defaultValue={branch.policyEn ?? ""} maxLength={4000} /></label>
+        </StaffForm>
+      </details>
+      <details><summary>Gói, giá và phụ thu</summary>
+        {branch.packages.map((item) => <details key={item.code}><summary>{item.code === "SHORT" ? "Gói ngắn" : "Gói dài"} · {item.durationMinutes} phút</summary>
+          <StaffForm send={(f) => save({ kind: "package", package: item.code, duration: Number(field(f, "duration")),
+            interval: Number(field(f, "interval")), first: Number(field(f, "first")), last: Number(field(f, "last")) })}>
+            <label>Thời lượng (phút)<input name="duration" type="number" defaultValue={item.durationMinutes} required /></label>
+            <label>Bước giờ (phút)<input name="interval" type="number" defaultValue={item.stepMinutes} required /></label>
+            <label>Phút bắt đầu từ 00:00<input name="first" type="number" defaultValue={item.firstStartMinute} required /></label>
+            <label>Phút bắt đầu muộn nhất<input name="last" type="number" defaultValue={item.lastStartMinute} required /></label>
+          </StaffForm>
+        </details>)}
+        <ul className="staff-list">{branch.roomTypes.flatMap((item) => item.rates.map((rate) =>
+          <li key={rate.id}>{item.name} · {rate.package === "SHORT" ? "Gói ngắn" : "Gói dài"} · {rate.kind === "DATE" ? String(rate.date).slice(0, 10) : rate.kind === "BASE" ? "Thường" : "Cuối tuần"} · {money(rate.amount, "vi")}</li>))}</ul>
+        <StaffForm label="Lưu mức giá" send={(f) => save({ kind: "rate", roomTypeId: field(f, "type"), package: field(f, "package"),
+          rule: field(f, "rule"), date: field(f, "date") || undefined, amount: Number(field(f, "amount")) })}>
+          <label>Hạng phòng<select name="type">{branch.roomTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          <label>Gói<select name="package"><option value="SHORT">Gói ngắn</option><option value="FULL">Gói dài</option></select></label>
+          <label>Quy tắc<select name="rule"><option value="DATE">Ngày cụ thể</option><option value="BASE">Giá thường</option><option value="WEEKEND">Cuối tuần</option></select></label>
+          <label>Ngày (chỉ cho giá ngày cụ thể)<input name="date" type="date" /></label>
+          <label>Giá mới (đ)<input name="amount" type="number" min="1" required /></label>
+        </StaffForm>
+        {data.surcharge.map((item) => <p key={String(item.date)}>{String(item.date).slice(0, 10)} · {money(item.amount, "vi")}</p>)}
+        <StaffForm label="Lưu phụ thu" send={(f) => save({ kind: "surcharge", date: field(f, "date"), amount: Number(field(f, "amount")) })}>
+          <label>Ngày phụ thu<input name="date" type="date" required /></label>
+          <label>Phụ thu (đ)<input name="amount" type="number" min="0" required /></label>
+        </StaffForm>
+      </details>
+      <details><summary>Hạng, phòng và ảnh</summary>
+        {branch.roomTypes.map((item) => <details key={item.id}><summary>{item.name}</summary>
+          <StaffForm send={(f) => save({ kind: "type", roomTypeId: item.id, name: field(f, "name"), vi: field(f, "vi"), en: field(f, "en"),
+            amenitiesVi: field(f, "amenitiesVi"), amenitiesEn: field(f, "amenitiesEn") })}>
+            <label>Tên hạng<input name="name" defaultValue={item.name} required /></label>
+            <label>Mô tả VI<textarea name="vi" defaultValue={item.descriptionVi ?? ""} /></label>
+            <label>Mô tả EN<textarea name="en" defaultValue={item.descriptionEn ?? ""} /></label>
+            <label>Tiện nghi VI, phân cách dấu phẩy<input name="amenitiesVi" defaultValue={item.amenitiesVi.join(", ")} /></label>
+            <label>Tiện nghi EN, phân cách dấu phẩy<input name="amenitiesEn" defaultValue={item.amenitiesEn.join(", ")} /></label>
+          </StaffForm>
+        </details>)}
+        {branch.rooms.map((item) => <details key={item.id}><summary>Phòng {item.code}</summary>
+          <StaffForm send={(f) => save({ kind: "room", roomId: item.id, code: field(f, "code"), enabled: f.get("enabled") === "on" })}>
+            <label>Mã phòng<input name="code" required defaultValue={item.code} /></label>
+            <label className="check-row"><input name="enabled" type="checkbox" defaultChecked={item.enabled} /> Mở tìm phòng</label>
+          </StaffForm>
+          {item.images.map((photo) => <StaffForm key={photo.id} label={photo.cover ? "Đặt lại ảnh bìa" : "Chọn làm ảnh bìa"} send={() => send("/api/staff/photos", { id: photo.id })}>
+            <a className="text-link" href={"/api/room-images/" + photo.id} target="_blank">{photo.altVi || "Xem ảnh phòng"}</a>
+          </StaffForm>)}
+        </details>)}
+        <StaffForm label="Tải ảnh lên" send={async (form) => {
+          const result = await fetch("/api/staff/photos", { method: "POST", body: form });
+          if (!result.ok) throw new Error((await result.json()).code ?? "SERVER_ERROR");
+          await reload();
+        }}>
+          <RoomPicker rooms={branch.rooms} />
+          <label>Ảnh JPEG, PNG hoặc WebP<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required /></label>
+          <label>Chú thích VI<input name="altVi" maxLength={160} /></label>
+          <label>Chú thích EN<input name="altEn" maxLength={160} /></label>
+          <label className="check-row"><input name="cover" type="checkbox" /> Làm ảnh bìa</label>
+        </StaffForm>
+      </details>
+      <details><summary>Voucher</summary>
+        {data.vouchers.map((item) => <p key={item.code}>{item.code} · {money(item.amount, "vi")} · {item.enabled ? "Đang bật" : "Đã tắt"}</p>)}
+        <StaffForm label="Lưu voucher" send={(f) => save({ kind: "voucher", code: field(f, "code").toUpperCase(), amount: Number(field(f, "amount")),
+          maxUses: Number(field(f, "maximum")), starts: field(f, "starts"), ends: field(f, "ends"), package: field(f, "package") || undefined,
+          roomTypeId: field(f, "roomTypeId") || undefined, enabled: f.get("enabled") === "on" })}>
+          <label>Mã<input name="code" minLength={3} maxLength={24} required /></label>
+          <label>Mức giảm (đ)<input name="amount" type="number" min="1" required /></label>
+          <label>Số lượt tối đa<input name="maximum" type="number" min="1" required /></label>
+          <label>Ngày đầu<input type="date" name="starts" required /></label>
+          <label>Ngày cuối<input type="date" name="ends" required /></label>
+          <label>Gói<select name="package"><option value="">Tất cả</option><option value="SHORT">Gói ngắn</option><option value="FULL">Gói dài</option></select></label>
+          <label>Hạng<select name="roomTypeId"><option value="">Tất cả</option>{branch.roomTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          <label className="check-row"><input type="checkbox" name="enabled" defaultChecked /> Bật voucher</label>
+        </StaffForm>
+      </details>
+      <details><summary>Nhân viên</summary>
+        <ul className="staff-list">{data.staff.map((member) => <li key={member.id}>{member.username} · {member.role} · {member.enabled ? "Đang bật" : "Đã tắt"}
+          {member.role !== "OWNER" && <StaffForm label={member.enabled ? "Tắt quyền đăng nhập" : "Bật tài khoản"} send={() =>
+            send("/api/staff/accounts", { action: "enable", id: member.id, enabled: !member.enabled })} />}</li>)}</ul>
+        <StaffForm label="Tạo tài khoản" send={(f) => send("/api/staff/accounts", { action: "create", username: field(f, "username"), role: field(f, "role"), password: field(f, "password") })}>
+          <label>Tên đăng nhập<input name="username" minLength={3} required /></label>
+          <label>Quyền<select name="role"><option value="HOUSEKEEPING">Dọn phòng</option><option value="MANAGER">Quản lý</option><option value="OWNER">Chủ</option></select></label>
+          <label>Mật khẩu<input name="password" type="password" minLength={14} autoComplete="new-password" required /></label>
+        </StaffForm>
+      </details>
+      <details><summary>Đối soát và báo cáo</summary>
+        <StaffForm label="Xem báo cáo" send={async (f) => {
+          setSummary(await staffRequest("/api/staff/report?" + new URLSearchParams({ date: field(f, "date"), period: field(f, "period") })));
+        }}>
+          <label>Ngày trong kỳ<input type="date" name="date" defaultValue={date} required /></label>
+          <label>Kỳ báo cáo<select name="period"><option value="day">Ngày</option><option value="month">Tháng</option><option value="year">Năm</option></select></label>
+        </StaffForm>
+        {summary && <dl className="staff-list">
+          <dt>Đã thu</dt><dd>{money(summary.collected, "vi")}</dd><dt>Đã hoàn</dt><dd>{money(summary.refunded, "vi")}</dd>
+          <dt>Thực thu</dt><dd>{money(summary.net, "vi")}</dd><dt>Đơn đang chờ</dt><dd>{summary.holds}</dd>
+          <dt>Công suất bán</dt><dd>{summary.occupancy === null ? "—" : summary.occupancy + "%"}</dd><dt>Thu mô phỏng</dt><dd>{money(summary.mockCollected, "vi")}</dd>
+        </dl>}
+        <button type="button" className="text-link" onClick={() => void reload()}>Làm mới đối soát</button>
+        {data.review.length ? <ul className="staff-list">{data.review.map((event) => <li key={event.id}>
+          {event.transaction} · {event.reason} · {money(event.amount, "vi")}
+          <StaffForm label="Ghi kết quả đối soát" send={(f) => send("/api/staff/operations", {
+            action: "resolve-payment-review", id: event.id, reason: field(f, "reason"),
+          })}><label>Kết quả và mã tham chiếu<input name="reason" required minLength={3} /></label></StaffForm>
+        </li>)}</ul> : <p>Hàng đợi đối soát trống.</p>}
+      </details>
+    </div>
+  </section>;
+}

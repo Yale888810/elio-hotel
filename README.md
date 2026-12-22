@@ -1,12 +1,12 @@
 # Elio Hotel
 
-Website đặt phòng theo giờ của Elio Hotel tại Cần Thơ. Phase 1 lưu báo giá, lượt giữ và thanh toán mô phỏng vào PostgreSQL. Bản xem thử dành cho localhost.
+Website đặt phòng theo giờ của Elio Hotel tại Cần Thơ. Bản nghiệm thu chạy trên PostgreSQL thật, có tìm phòng động VI/EN, giữ chỗ, tra cứu, lịch, đặt hộ, dọn phòng, thanh toán thử và đối soát. Xem [REVIEW-HANDOFF.md](REVIEW-HANDOFF.md) để biết bằng chứng và các phần chờ nghiệm thu thực tế.
 
 ## Chạy trên Windows PowerShell
 
-Cài Node.js 24 LTS và Docker Desktop. Máy triển khai đã dùng Node v24.9.0, npm 11.6.0 và PostgreSQL 17 trong Docker. Dùng npm.cmd để tránh chính sách chạy script PowerShell chặn npm.ps1.
+Cài Node.js 24 LTS. Dùng `npm.cmd` trong PowerShell. Quy trình dưới đây dùng Docker Desktop và PostgreSQL 17 cho một database mới. Nếu đã có database trên máy Elio, dùng mục tiếp theo.
 
-Trong thư mục dự án, tạo .env nếu chưa có. Hai secret dưới đây được sinh ngay tại máy, mỗi máy tạo một bộ.
+Trong thư mục dự án, tạo `.env` nếu chưa có. Hai secret dưới đây được sinh tại máy. Chỉ chạy seed khi tạo catalog mẫu trên database mới.
 
 ```powershell
 Set-Location 'D:\KHACHSAN\elio-hotel'
@@ -31,7 +31,7 @@ Nếu Docker báo lỗi kết nối engine, mở Docker Desktop và chờ engine
 
 ### Nếu đang tiếp tục trên máy đã bàn giao
 
-Bản đang mở ở localhost dùng PostgreSQL 18 trực tiếp trên cổng 55433 sau khi Docker Desktop ngừng phản hồi. DATABASE_URL trong .env đã trỏ tới cụm riêng của Elio. Khi mở lại PowerShell, dùng Node 24. Nếu máy đang chọn Node 22, có thể dùng phiên bản có sẵn cho cửa sổ hiện tại bằng các lệnh sau.
+Bản hiện tại dùng PostgreSQL 18 trực tiếp trên cổng 55433. `DATABASE_URL` trong `.env` trỏ tới cụm riêng của Elio. Dùng Node 24. Nếu PowerShell đang chọn Node 22, đổi PATH trong cửa sổ hiện tại.
 
 ```powershell
 $node24 = Join-Path $env:LOCALAPPDATA 'nvm\v24.9.0'
@@ -52,10 +52,10 @@ $pgCtl = 'D:\TOYS\POSTGRES\bin\pg_ctl.exe'
 
 ## Thử luồng của khách
 
-1. Chọn ngày, giờ và gói ở trang chủ rồi bấm **Xem phòng trống**.
+1. Chọn ngày, giờ và gói ở trang chủ. Giá và phòng trống cập nhật tự động. Bấm **Xem phòng trống** để mở danh sách.
 2. Chọn một phòng, xem ngày giờ vào/ra và số tiền, sau đó nhập tên thử cùng số điện thoại thử dạng 0901234567.
 3. Sau khi giữ phòng, mở lại cùng khung giờ ở cửa sổ riêng tư. Phòng đó phải hiện chưa trống.
-4. Trở về cửa sổ ban đầu, chọn **Mô phỏng đã thanh toán** và tải lại trang xác nhận. Mã lượt giữ có thể dùng ở trang tra cứu trên cùng trình duyệt trong tối đa hai giờ.
+4. Trở về cửa sổ ban đầu, chọn **Mô phỏng đã thanh toán** và tải lại trang xác nhận. Trang tra cứu hỗ trợ phiên hiện tại. Với email thử đã nhập khi giữ phòng, có thể nhận mã một lần trong hộp thư local và mở từ một trình duyệt khác.
 
 Giá mẫu là 275.000đ và 550.000đ cho Elio Serein, 325.000đ và 650.000đ cho Elio Lumière. Gói mặc định dài 5 giờ hoặc 24 giờ, bắt đầu mỗi 30 phút, có 30 phút đệm. Ngày bắt đầu theo giờ Việt Nam quyết định giá. Giá theo ngày cụ thể được ưu tiên trước giá cuối tuần, rồi đến giá thường. Dữ liệu mẫu chỉ có giá thường. Lượt giữ hết hạn sau tối đa 10 phút hoặc tới giờ nhận nếu đến sớm hơn.
 
@@ -76,7 +76,7 @@ try {
 }
 ```
 
-Đăng nhập bằng tên owner và mật khẩu vừa đặt. Chuyển lịch sang ngày nhận phòng đã chọn. Lịch hiển thị giữ chỗ, đặt thử, đệm dọn và bảo trì khi có dữ liệu. Phần vận hành hiện cho phép xem lịch và chi tiết các lượt thử.
+Đăng nhập bằng tên owner và mật khẩu vừa đặt. Chuyển lịch sang ngày nhận phòng đã chọn. Lịch hiển thị giữ chỗ, đơn đặt, đệm dọn và bảo trì khi có dữ liệu. Owner và quản lý có thể nhập hộ, xử lý lịch, xác minh khách, nhận/trả phòng và theo dõi yêu cầu hủy. Owner quản lý giá, chính sách, voucher, tài khoản, đối soát, báo cáo và ghi nhận hoàn tiền đã thực hiện theo quy trình. Owner hoặc quản lý có thể tải ảnh phòng lên. Tài khoản dọn chỉ thấy phòng, giờ và nhiệm vụ.
 
 ## Kiểm thử và build
 
@@ -89,12 +89,28 @@ npm.cmd run test:integration
 npm.cmd exec -- playwright install chromium
 npm.cmd run test:e2e
 npm.cmd run build
+npm.cmd run test:production
 npm.cmd audit --audit-level=high
 ```
 
 Test tích hợp và E2E dùng database riêng tên elio_test. Nếu cần đường dẫn riêng, đặt ELIO_TEST_DATABASE_URL tới một database localhost có tên kết thúc bằng _test. Playwright khởi động web riêng ở cổng 3105.
 
 Build là bước xác minh mã nguồn. Khi chạy bằng npm.cmd run start, đặt PAYMENT_PROVIDER=disabled và LOCK_PROVIDER=disabled. Kiểm tra cấu hình lúc khởi động từ chối provider mock trong NODE_ENV=production. Để thử thanh toán mô phỏng, dùng npm.cmd run dev.
+
+## Thiết lập vận hành và kiểm tra bổ sung
+
+- Tìm phòng cập nhật tại chỗ và tự đồng bộ thay đổi mỗi 5 giây khi tab đang hiển thị. Checkout hỏi trạng thái sau mỗi khoảng 3 giây.
+- Khi chạy ngoài bản xem thử, nhân viên cần MFA. Tạo seed TOTP 20 byte trong công cụ xác thực hoặc kho bí mật ở máy vận hành, đặt seed Base32 vào ELIO_TOTP_SECRET bằng môi trường an toàn và chạy npm.cmd run staff:set-mfa -- owner. Không gửi seed hay mã MFA qua chat. Tài khoản được nạp lại MFA cần đăng nhập lại.
+- Chạy test Firefox bằng npm.cmd exec -- playwright install firefox, sau đó đặt $env:ELIO_BROWSER='firefox' rồi chạy npm.cmd run test:e2e. Bỏ biến này để quay lại Chromium.
+- npm.cmd run db:backup-local sao lưu PostgreSQL Windows hiện tại vào .local/backups, khôi phục vào database riêng có hậu tố _test và kiểm chứng số phòng. PG_BIN cho phép đổi đường dẫn công cụ PostgreSQL. Sau khi migration có bản sao đã kiểm chứng, áp dụng npm.cmd run db:migrate lên database hiện có. Giữ nguyên dữ liệu, không chạy seed trên database đang vận hành.
+- Cấu hình Compose Caddy + web + worker + PostgreSQL nằm trong compose.production.yaml. [Runbook staging và production](deploy/RUNBOOK.md) có các bước triển khai có điều kiện, sao lưu và khôi phục.
+
+## Chế độ thanh toán và nhận phòng
+
+- `PAYMENT_PROVIDER=mock` dùng cho dev trên loopback. `manual` cho nhân viên ghi nhận tiền đã kiểm tra độc lập. `disabled` khóa luồng thanh toán. `sepay` cần cấu hình tài khoản chính hoặc VA và xác nhận hợp đồng dữ liệu trước khi bật.
+- `LOCK_PROVIDER=disabled` chuyển khách sang nhận phòng có người hỗ trợ. Chế độ `mock` cho kiểm thử worker phát và thu hồi mã trên loopback ở dev. TTLock chờ model, vùng API, gateway và nghiệm thu thiết bị.
+- Email OTP dùng hộp thư thử ở local. Khi chạy cho khách thật, tra cứu từ thiết bị khác cần nhân viên xác minh và cấp mã dùng một lần theo quy trình đã duyệt.
+
 
 ## Sao lưu và khôi phục bản local
 
@@ -127,7 +143,7 @@ $pgBin = 'D:\TOYS\POSTGRES\bin'
 
 ## Mã nguồn và ảnh
 
-- src/app chứa trang khách, màn hình lịch và API. src/modules chứa catalog, giá, giữ phòng, thanh toán mô phỏng và xác thực nhân viên.
+- `src/app` chứa trang khách, lịch và API. `src/modules` chứa catalog, giá, giữ phòng, đổi đơn, thanh toán, đối soát, báo cáo, khôi phục và quyền truy cập.
 - prisma/migrations áp dụng ràng buộc chồng lịch. Occupancy gộp các khoảng giữ, đặt và bảo trì. Khoảng chặn gồm thời gian ở cộng đệm dọn và dùng mốc kết thúc mở.
 - public/images chứa ba ảnh minh họa do công cụ ImageGen tạo. Chủ có thể thay ảnh thật và logo khi sẵn sàng.
 

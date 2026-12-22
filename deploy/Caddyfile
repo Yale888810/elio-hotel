@@ -1,0 +1,15 @@
+{$CADDY_SITE} {
+    encode zstd gzip
+    header {
+        -Server
+        Referrer-Policy no-referrer
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    }
+    reverse_proxy web:3000 {
+        health_uri /api/health
+        health_interval 15s
+        health_timeout 5s
+    }
+}

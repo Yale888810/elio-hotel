@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { privateCookie, sha256 } from "@/lib/security";
+import { localPreview } from "@/lib/env";
+import { staffMfaStep } from "./mfa";
 import { checkPassword } from "./password";
 
 const SESSION = "elio_staff";
@@ -12,7 +14,7 @@ export async function getStaff() {
   const token = (await cookies()).get(SESSION)?.value;
   if (!token || !/^[\w-]{43}$/.test(token)) return null;
   const result = await db().staffSession.findUnique({ where: { tokenHash: sha256(token) }, include: { staff: true } });
-  if (!result || result.expiresAt <= new Date() || !result.staff.enabled) return null;
+  if (!result || result.expiresAt <= new Date() || !result.staff.enabled || (!localPreview() && !result.staff.mfaSecret)) return null;
   return { id: result.staff.id, username: result.staff.username, role: result.staff.role };
 }
 
@@ -29,18 +31,29 @@ async function allowAttempt(username: string) {
   return attempts <= 8;
 }
 
-export async function signIn(username: string, password: string) {
+export async function signIn(username: string, password: string, code = "") {
   if (!(await allowAttempt(username))) return false;
   const staff = await db().staff.findUnique({ where: { username } });
   const valid = await checkPassword(password, staff?.passwordHash ?? DUMMY);
   if (!staff?.enabled || !valid) return false;
+  if (!localPreview() && !staff.mfaSecret) return false;
+  const step = staff.mfaSecret ? staffMfaStep(staff.id, staff.username, staff.mfaSecret, code) : null;
+  if (staff.mfaSecret && step === null) return false;
   const token = randomBytes(32).toString("base64url");
   const jar = await cookies();
   const previous = jar.get(SESSION)?.value;
-  await db().$transaction([
-    db().staffSession.deleteMany({ where: { tokenHash: previous ? sha256(previous) : "" } }),
-    db().staffSession.create({ data: { tokenHash: sha256(token), staffId: staff.id, expiresAt: new Date(Date.now() + SESSION_AGE * 1000) } }),
-  ]);
+  const created = await db().$transaction(async (tx) => {
+    if (step !== null) {
+      const changed = await tx.staff.updateMany({ where: {
+        id: staff.id, enabled: true, mfaSecret: staff.mfaSecret, OR: [{ mfaStep: null }, { mfaStep: { lt: step } }],
+      }, data: { mfaStep: step } });
+      if (!changed.count) return false;
+    }
+    if (previous) await tx.staffSession.deleteMany({ where: { tokenHash: sha256(previous) } });
+    await tx.staffSession.create({ data: { tokenHash: sha256(token), staffId: staff.id, expiresAt: new Date(Date.now() + SESSION_AGE * 1000) } });
+    return true;
+  });
+  if (!created) return false;
   jar.set(SESSION, token, privateCookie(SESSION_AGE));
   return true;
 }

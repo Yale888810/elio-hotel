@@ -14,24 +14,27 @@ export function failure(error: unknown) {
   return response({ code: "SERVER_ERROR" }, 500);
 }
 
-export async function jsonBody(request: Request) {
-  if (!request.headers.get("content-type")?.startsWith("application/json")) {
-    throw new Problem("INVALID_INPUT", 415);
-  }
+export async function rawBody(request: Request, limit: number) {
   const reader = request.body?.getReader();
   if (!reader) throw new Problem("INVALID_INPUT", 400);
-  const decoder = new TextDecoder();
+  const chunks: Uint8Array[] = [];
   let size = 0;
-  let text = "";
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > 8_192) {
+    if (size > limit) {
       await reader.cancel();
       throw new Problem("INVALID_INPUT", 413);
     }
-    text += decoder.decode(value, { stream: true });
+    chunks.push(value);
   }
-  return JSON.parse(text + decoder.decode()) as unknown;
+  return Buffer.concat(chunks, size);
+}
+
+export async function jsonBody(request: Request) {
+  if (!request.headers.get("content-type")?.startsWith("application/json")) {
+    throw new Problem("INVALID_INPUT", 415);
+  }
+  return JSON.parse((await rawBody(request, 8192)).toString("utf8")) as unknown;
 }

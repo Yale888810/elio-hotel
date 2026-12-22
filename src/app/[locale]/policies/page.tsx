@@ -1,8 +1,12 @@
+import { guestSettings } from "@/modules/catalog/guest-settings";
 import { localeFrom, message } from "@/lib/locale";
 
 export default async function Policies({ params }: { params: Promise<{ locale: string }> }) {
   const locale = localeFrom((await params).locale);
   const t = (vi: string, en: string) => message(locale, vi, en);
+  const hotel = await guestSettings();
+  const policy = locale === "vi" ? hotel?.policyVi : hotel?.policyEn;
+  if (policy) return <div className="content page-space narrow"><div className="page-heading"><h1>{t("Chính sách lưu trú", "Stay policy")}</h1></div><div className="reading whitespace-pre-wrap">{policy}</div></div>;
   return <div className="content page-space narrow">
     <div className="page-heading"><p className="eyebrow eyebrow-line">ELIO HOTEL</p><h1>{t("Điều khoản bản xem thử", "Preview terms")}</h1></div>
     <div className="reading">

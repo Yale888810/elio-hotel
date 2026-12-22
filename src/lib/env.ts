@@ -25,3 +25,13 @@ export function localMockEnabled() {
   }
   return process.env.PAYMENT_PROVIDER === "mock";
 }
+
+export function localPreview() {
+  return process.env.NODE_ENV !== "production" && process.env.APP_MODE === "local"
+    && ["localhost", "127.0.0.1", "[::1]"].includes(publicUrl().hostname);
+}
+
+export function intakeEnabled() {
+  if (localPreview()) return true;
+  return process.env.BOOKING_OPEN === "true" && publicUrl().protocol === "https:";
+}

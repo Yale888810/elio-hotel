@@ -1,10 +1,10 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { CheckoutPanel } from "@/components/checkout-panel";
-import { localMockEnabled } from "@/lib/env";
+import { guestView } from "@/modules/booking/guest-view";
 import { localeFrom, message, one, type Query } from "@/lib/locale";
 import { Problem } from "@/lib/problem";
-import { bookingSummary, guestBooking, guestCookie } from "@/modules/booking/holds";
+import { guestBooking, guestCookie } from "@/modules/booking/holds";
 import { bookingIdInput } from "@/modules/booking/input";
 
 export default async function Checkout({ params, searchParams }: {
@@ -23,9 +23,7 @@ export default async function Checkout({ params, searchParams }: {
   }
   return <div className="content page-space">
     <div className="page-heading"><p className="eyebrow eyebrow-line">ELIO HOTEL</p><h1>{t("Lượt giữ phòng", "Your room hold")}</h1></div>
-    {booking ? <CheckoutPanel locale={locale} mock={localMockEnabled()} initial={{
-      ...bookingSummary(booking), roomName: booking.room.roomType.name, roomCode: booking.room.code,
-    }} /> : <>
+    {booking ? <CheckoutPanel locale={locale} initial={await guestView(booking)} /> : <>
       <p role="alert" className="notice">{t("Không tìm thấy lượt giữ trong phiên này. Hãy mở lại trên trình duyệt đã tạo lượt giữ.", "This hold is unavailable in this session. Reopen it in the browser used to place the hold.")}</p>
       <Link href={"/" + locale + "/rooms"} className="text-link">{t("Tìm phòng trống", "Find available rooms")}</Link>
     </>}

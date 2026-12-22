@@ -16,6 +16,6 @@ export function roomTypes() {
 export function roomBySlug(slug: string) {
   return db().room.findFirst({
     where: { branchId: BRANCH_ID, enabled: true, slug },
-    include: { roomType: { include: { rates: { where: { kind: "BASE" } } } } },
+    include: { images: { orderBy: [{ cover: "desc" }, { position: "asc" }] }, roomType: { include: { rates: { where: { kind: "BASE" } } } } },
   });
 }

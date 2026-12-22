@@ -1,8 +1,9 @@
 import { db } from "@/lib/db";
 import { Problem } from "@/lib/problem";
 import { BRANCH_ID, type StayRequest } from "@/modules/catalog/settings";
+import { surchargeFor, voucherDiscount } from "./prices";
 import { quotedRate, rateFor } from "@/modules/pricing/pricing";
-import { BOOKING_HORIZON, DAY, localParts, stayWindow, timeSlots } from "./time";
+import { DAY, localParts, stayWindow, timeSlots } from "./time";
 import type { Prisma } from "@/generated/prisma/client";
 
 export async function staySettings(client: Prisma.TransactionClient, request: StayRequest) {
@@ -14,8 +15,12 @@ export async function staySettings(client: Prisma.TransactionClient, request: St
   return config;
 }
 
-function liveOccupancy(now: Date): Prisma.OccupancyWhereInput {
-  return { active: true, OR: [{ kind: { not: "HOLD" } }, { booking: { holdExpiresAt: { gt: now } } }] };
+export function liveOccupancy(now: Date): Prisma.OccupancyWhereInput {
+  return { active: true, OR: [
+    { kind: { in: ["BOOKING", "MAINTENANCE"] } },
+    { kind: "HOLD", booking: { holdExpiresAt: { gt: now } } },
+    { kind: "EXTENSION", extension: { expiresAt: { gt: now } } },
+  ] };
 }
 
 type Window = ReturnType<typeof stayWindow>;
@@ -27,14 +32,15 @@ export function overlaps(window: Window, block: Block) {
 
 function nextOpening(request: StayRequest, config: Awaited<ReturnType<typeof staySettings>>, window: Window, blocks: Block[], now: Date) {
   const buffer = config.branch.cleaningBufferMinutes;
+  const horizon = config.branch.horizonDays * DAY;
   const slots = timeSlots(config);
   const dateStart = new Date(request.date + "T00:00:00+07:00");
   for (let day = 0; day <= 3; day += 1) {
     const { date } = localParts(new Date(dateStart.valueOf() + day * DAY));
     for (const time of slots) {
       if (day === 0 && time <= request.time) continue;
-      if (new Date(date + "T" + time + ":00+07:00").valueOf() > now.valueOf() + BOOKING_HORIZON) return null;
-      const candidate = stayWindow({ ...request, date, time }, config, buffer, now);
+      if (new Date(date + "T" + time + ":00+07:00").valueOf() > now.valueOf() + horizon) return null;
+      const candidate = stayWindow({ ...request, date, time }, config, buffer, now, horizon);
       if (candidate.startAt > window.startAt && !blocks.some((block) => overlaps(candidate, block))) {
         return { date, time, startAt: candidate.startAt.toISOString() };
       }
@@ -46,37 +52,46 @@ function nextOpening(request: StayRequest, config: Awaited<ReturnType<typeof sta
 export async function availability(request: StayRequest, now = new Date()) {
   const client = db();
   const config = await staySettings(client, request);
-  const window = stayWindow(request, config, config.branch.cleaningBufferMinutes, now);
+  const window = stayWindow(request, config, config.branch.cleaningBufferMinutes, now, config.branch.horizonDays * DAY);
+  const extra = await surchargeFor(client, request.date);
   const rooms = await client.room.findMany({
     where: { branchId: BRANCH_ID, enabled: true },
     orderBy: { code: "asc" },
     include: {
       roomType: { include: { rates: { where: { package: request.package } } } },
+      bookings: { where: { status: "PAID", stayStatus: "IN_HOUSE", endAt: { lte: now } }, select: { id: true } },
+      images: { take: 1, orderBy: [{ cover: "desc" }, { position: "asc" }], select: { id: true } },
       occupancies: {
         where: { ...liveOccupancy(now), startAt: { lt: new Date(window.blockedTo.valueOf() + 4 * DAY) }, blockedTo: { gt: window.startAt } },
         select: { startAt: true, blockedTo: true },
       },
     },
   });
+  const overdue = await client.housekeepingTask.findMany({ where: { status: { not: "READY" }, dueAt: { lte: now } }, select: { roomId: true } });
+  const unready = new Set(overdue.map((item) => item.roomId));
   return {
     serverNow: now.toISOString(),
     startAt: window.startAt.toISOString(),
     endAt: window.endAt.toISOString(),
-    rooms: rooms.map(({ id, slug, code, roomType, occupancies }) => {
-      const amount = rateFor(roomType.rates, request.package, request.date)?.amount ?? null;
+    rooms: rooms.map(({ id, slug, code, roomType, occupancies, bookings, images }) => {
+      const rate = rateFor(roomType.rates, request.package, request.date);
+      const amount = rate ? rate.amount + extra : null;
+      const locked = bookings.length > 0 || unready.has(id);
       const isOpen = !occupancies.some((block) => overlaps(window, block));
       return {
         id, slug, code, name: roomType.name, type: roomType.slug, amount,
-        available: amount !== null && isOpen,
-        nextOpening: isOpen || amount === null ? null : nextOpening(request, config, window, occupancies, now),
+        baseAmount: rate?.amount ?? null, surcharge: extra,
+        imageId: images[0]?.id ?? null, amenitiesVi: roomType.amenitiesVi, amenitiesEn: roomType.amenitiesEn,
+        available: amount !== null && isOpen && !locked,
+        nextOpening: locked || isOpen || amount === null ? null : nextOpening(request, config, window, occupancies, now),
       };
     }),
   };
 }
 
-export async function getQuote(client: Prisma.TransactionClient, roomId: string, request: StayRequest, now: Date) {
+export async function getQuote(client: Prisma.TransactionClient, roomId: string, request: StayRequest, now: Date, voucher?: string, lockVoucher = false) {
   const config = await staySettings(client, request);
-  const window = stayWindow(request, config, config.branch.cleaningBufferMinutes, now);
+  const window = stayWindow(request, config, config.branch.cleaningBufferMinutes, now, config.branch.horizonDays * DAY);
   const room = await client.room.findFirst({
     where: { id: roomId, branchId: BRANCH_ID, enabled: true },
     include: { roomType: { include: { rates: { where: { package: request.package } } } } },
@@ -86,10 +101,17 @@ export async function getQuote(client: Prisma.TransactionClient, roomId: string,
     where: { ...liveOccupancy(now), roomId, startAt: { lt: window.blockedTo }, blockedTo: { gt: window.startAt } },
     select: { id: true },
   });
-  if (occupied) throw new Problem("ROOM_UNAVAILABLE", 409);
+  const [overstay, cleaning] = await Promise.all([
+    client.booking.findFirst({ where: { roomId, stayStatus: "IN_HOUSE", status: "PAID", endAt: { lte: now } }, select: { id: true } }),
+    client.housekeepingTask.findFirst({ where: { roomId, status: { not: "READY" }, dueAt: { lte: now } }, select: { id: true } }),
+  ]);
+  if (occupied || overstay || cleaning) throw new Problem("ROOM_UNAVAILABLE", 409);
   const rate = quotedRate(room.roomType.rates, request.package, request.date);
+  const surcharge = await surchargeFor(client, request.date);
+  const discount = await voucherDiscount(client, voucher, room.roomTypeId, request, rate.amount + surcharge, now, lockVoucher);
   return {
     roomId, roomName: room.roomType.name, roomCode: room.code, package: request.package,
-    ...window, amount: rate.amount, currency: "VND" as const,
+    ...window, baseAmount: rate.amount, surcharge, discount, amount: rate.amount + surcharge - discount,
+    policyVersion: "hotel-" + config.branch.policyRevision, policyVi: config.branch.policyVi, policyEn: config.branch.policyEn, currency: "VND" as const,
   };
 }

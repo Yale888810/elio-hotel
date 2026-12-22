@@ -23,12 +23,14 @@ enum BookingStatus {
   HELD
   PAID
   EXPIRED
+  CANCELLED
 }
 
 enum OccupancyKind {
   HOLD
   BOOKING
   MAINTENANCE
+  EXTENSION
 }
 
 enum StaffRole {
@@ -42,6 +44,12 @@ model Branch {
   name                  String
   timezone              String      @default("Asia/Ho_Chi_Minh")
   cleaningBufferMinutes Int
+  horizonDays           Int         @default(180)
+  contactPhone          String?
+  contactEmail          String?
+  policyVi              String?
+  policyEn              String?
+  policyRevision        Int         @default(1)
   packages              StayPackage[]
   roomTypes             RoomType[]
   rooms                 Room[]
@@ -68,6 +76,10 @@ model RoomType {
   branchId String @map("branch_id")
   slug    String
   name    String
+  descriptionVi String?
+  descriptionEn String?
+  amenitiesVi   String[] @default([])
+  amenitiesEn   String[] @default([])
   branch  Branch  @relation(fields: [branchId], references: [id])
   rooms   Room[]
   rates   RateRule[]
@@ -100,6 +112,8 @@ model RoomImage {
   path     String
   position Int
   cover    Boolean @default(false)
+  altVi    String?
+  altEn    String?
   room     Room @relation(fields: [roomId], references: [id])
 
   @@unique([roomId, position])
@@ -133,10 +147,30 @@ model Booking {
   guestName       String
   guestPhone      String
   policyVersion   String
+  policySnapshotVi String?
+  policySnapshotEn String?
   source          String        @default("WEB")
   idempotencyKey  String        @unique @db.Uuid
   requestHash     String
   guestTokenHash  String
+  guestEmail      String?
+  environment     String        @default("TEST")
+  guestSessionEnd DateTime?     @db.Timestamptz(3)
+  paymentCode     String?       @unique
+  createdBy       String?       @db.Uuid
+  version         Int           @default(1)
+  stayStatus      StayStatus    @default(SCHEDULED)
+  checkedOutAt    DateTime?     @db.Timestamptz(3)
+  baseAmount      Int?
+  surchargeAmount Int          @default(0)
+  discountAmount  Int           @default(0)
+  cancellation    Cancellation?
+  verification    GuestVerification?
+  accessGrant     AccessGrant?
+  recovery        RecoveryChallenge?
+  voucherUse      VoucherUse?
+  extensions      StayExtension[]
+  housekeeping    HousekeepingTask?
   createdAt       DateTime      @default(now()) @db.Timestamptz(3)
   branch          Branch        @relation(fields: [branchId], references: [id])
   room            Room          @relation(fields: [roomId], references: [id])
@@ -152,6 +186,9 @@ model Occupancy {
   id          String        @id @default(uuid()) @db.Uuid
   roomId      String        @map("room_id")
   bookingId   String?       @unique @map("booking_id") @db.Uuid
+  extensionId String?       @unique @db.Uuid
+  reason      String?
+  extension   StayExtension? @relation(fields: [extensionId], references: [id])
   kind        OccupancyKind
   startAt     DateTime      @map("start_at") @db.Timestamptz(3)
   endAt       DateTime      @map("end_at") @db.Timestamptz(3)
@@ -173,7 +210,7 @@ model PaymentAttempt {
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
   booking    Booking  @relation(fields: [bookingId], references: [id])
 
-  @@unique([bookingId, provider])
+  @@index([bookingId, provider])
   @@map("payment_attempts")
 }
 
@@ -181,6 +218,8 @@ model Staff {
   id           String         @id @default(uuid()) @db.Uuid
   username     String         @unique
   passwordHash String
+  mfaSecret    String?
+  mfaStep      Int?
   role         StaffRole
   enabled      Boolean        @default(true)
   sessions     StaffSession[]
@@ -204,4 +243,193 @@ model LoginThrottle {
   resetAt  DateTime @db.Timestamptz(3)
 
   @@map("login_throttles")
+}
+
+enum StayStatus {
+  SCHEDULED
+  IN_HOUSE
+  CHECKED_OUT
+}
+
+enum ExtensionStatus {
+  HELD
+  APPLIED
+  EXPIRED
+  CANCELLED
+}
+
+enum CleaningStatus {
+  DIRTY
+  CLEANING
+  READY
+}
+
+enum GrantStatus {
+  PENDING
+  ACTIVE
+  FAILED
+  REVOKED
+}
+
+enum ReviewStatus {
+  PENDING
+  RESOLVED
+  APPLIED
+}
+
+model AuditEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @db.Uuid
+  entityId  String
+  action    String
+  detail    Json?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([entityId, createdAt])
+  @@map("audit_events")
+}
+
+model HousekeepingTask {
+  id        String         @id @default(uuid()) @db.Uuid
+  roomId    String
+  bookingId String        @unique @db.Uuid
+  booking   Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  dueAt     DateTime      @db.Timestamptz(3)
+  status    CleaningStatus @default(DIRTY)
+  updatedAt DateTime      @updatedAt @db.Timestamptz(3)
+  version   Int           @default(1)
+  @@index([roomId, status])
+  @@map("housekeeping_tasks")
+}
+
+model Cancellation {
+  bookingId       String   @id @db.Uuid
+  booking         Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  requestedAt     DateTime @default(now()) @db.Timestamptz(3)
+  decidedAt       DateTime? @db.Timestamptz(3)
+  approved        Boolean?
+  refundAmount    Int?
+  refundReference String?  @unique
+  refundedAt      DateTime? @db.Timestamptz(3)
+  reason          String
+  decisionNote    String?
+  @@map("cancellations")
+}
+
+model GuestVerification {
+  bookingId String   @id @db.Uuid
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  staffId   String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@map("guest_verifications")
+}
+
+model AccessGrant {
+  bookingId String      @id @db.Uuid
+  booking   Booking     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  provider  String
+  status    GrantStatus @default(PENDING)
+  secret    String?
+  startsAt  DateTime    @db.Timestamptz(3)
+  endsAt    DateTime    @db.Timestamptz(3)
+  updatedAt DateTime    @updatedAt @db.Timestamptz(3)
+  @@map("access_grants")
+}
+
+model RecoveryChallenge {
+  bookingId String   @id @db.Uuid
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  digest    String
+  expiresAt DateTime @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  attempts  Int      @default(0)
+  @@map("recovery_challenges")
+}
+
+model LocalMail {
+  id        String   @id @default(uuid()) @db.Uuid
+  bookingId String   @db.Uuid
+  emailHash String
+  secret    String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+  @@index([emailHash, createdAt])
+  @@map("local_mail")
+}
+
+model PaymentEvent {
+  id          String       @id @default(uuid()) @db.Uuid
+  provider    String
+  transaction String
+  fingerprint String
+  bookingId   String?      @db.Uuid
+  amount      Int
+  receivedAt  DateTime     @default(now()) @db.Timestamptz(3)
+  status      ReviewStatus @default(PENDING)
+  reason      String
+  decision    String?
+  @@unique([provider, transaction])
+  @@index([status, receivedAt])
+  @@map("payment_events")
+}
+
+model OutboxJob {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  kind      String
+  bookingId String   @db.Uuid
+  dueAt     DateTime @default(now()) @db.Timestamptz(3)
+  lease     DateTime? @db.Timestamptz(3)
+  attempts  Int       @default(0)
+  doneAt    DateTime? @db.Timestamptz(3)
+  lastError String?
+  @@index([doneAt, dueAt])
+  @@map("outbox_jobs")
+}
+
+model Voucher {
+  code       String       @id
+  branchId   String
+  amount     Int
+  maxUses    Int
+  startsAt   DateTime     @db.Timestamptz(3)
+  endsAt     DateTime     @db.Timestamptz(3)
+  roomTypeId String?
+  package    PackageCode?
+  enabled    Boolean      @default(true)
+  uses       VoucherUse[]
+  @@map("vouchers")
+}
+
+model VoucherUse {
+  bookingId String  @id @db.Uuid
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  code      String
+  slot      Int?
+  voucher   Voucher @relation(fields: [code], references: [code])
+  @@index([code])
+  @@unique([code, slot])
+  @@map("voucher_uses")
+}
+
+model DateSurcharge {
+  branchId String
+  date     DateTime @db.Date
+  amount   Int
+  @@id([branchId, date])
+  @@map("date_surcharges")
+}
+
+model StayExtension {
+  id          String          @id @default(uuid()) @db.Uuid
+  bookingId   String          @db.Uuid
+  booking     Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  originalEnd DateTime        @db.Timestamptz(3)
+  newEnd      DateTime        @db.Timestamptz(3)
+  expiresAt   DateTime        @db.Timestamptz(3)
+  paymentCode String          @unique
+  amount      Int
+  status      ExtensionStatus @default(HELD)
+  occupancy   Occupancy?
+  @@index([bookingId, status])
+  @@map("stay_extensions")
 }

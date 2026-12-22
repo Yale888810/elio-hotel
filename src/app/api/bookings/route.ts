@@ -1,11 +1,14 @@
 import { failure, jsonBody, response } from "@/lib/http";
 import { privateCookie, verifyOrigin } from "@/lib/security";
 import { bookingSummary, guestCookie, guestToken, GUEST_SESSION_SECONDS, holdRoom } from "@/modules/booking/holds";
+import { enforceLimit, sourceKey } from "@/lib/traffic";
+import { localPreview } from "@/lib/env";
 import { holdInput, keyInput } from "@/modules/booking/input";
 
 export async function POST(request: Request) {
   try {
     verifyOrigin(request);
+    if (!localPreview()) await enforceLimit("booking-origin:" + sourceKey(request), 40, 60_000);
     const key = keyInput.parse(request.headers.get("idempotency-key"));
     const input = holdInput.parse(await jsonBody(request));
     const { booking, created } = await holdRoom(input, key);

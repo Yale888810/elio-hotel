@@ -1,9 +1,12 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
+import { unlink } from "node:fs/promises";
+import { join } from "node:path";
+import sharp from "sharp";
 import { expect, test } from "@playwright/test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
 import { hashPassword } from "@/modules/staff/password";
-import { DAY, localParts } from "@/modules/booking/time";
+import { DAY, localParts, localStart, MINUTE } from "@/modules/booking/time";
 import { testDatabaseUrl } from "../test-database-url";
 
 const database = new PrismaClient({ adapter: new PrismaPg({ connectionString: testDatabaseUrl() }) });
@@ -14,7 +17,11 @@ const password = randomBytes(24).toString("base64url");
 
 test.afterAll(async () => {
   const where = { booking: { guestPhone: phone } };
+  const bookings = await database.booking.findMany({ where: { guestPhone: phone }, select: { id: true } });
+  const ids = bookings.map((item) => item.id);
   await database.$transaction([
+    database.outboxJob.deleteMany({ where: { bookingId: { in: ids } } }),
+    database.auditEvent.deleteMany({ where: { entityId: { in: ids } } }),
     database.paymentAttempt.deleteMany({ where }),
     database.occupancy.deleteMany({ where }),
     database.booking.deleteMany({ where: { guestPhone: phone } }),
@@ -50,7 +57,9 @@ for (const width of [360, 390, 768, 1440, 1920]) {
 test("mobile search and language change preserve the dates and package", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/vi");
+  await expect(page.locator("[data-stay-search]")).toHaveAttribute("data-enhanced", "true");
   await page.getByLabel("Ngày nhận phòng").fill(date);
+  await expect(page).toHaveURL(new RegExp("date=" + date));
   await page.getByLabel("Giờ nhận phòng").selectOption("21:30");
   await page.getByRole("radio", { name: "24 giờ" }).check();
   await expect(page).toHaveURL(/package=FULL/);
@@ -58,6 +67,7 @@ test("mobile search and language change preserve the dates and package", async (
   await expect(page.getByLabel("Arrival date")).toHaveValue(date);
   await expect(page.getByLabel("Arrival time")).toHaveValue("21:30");
   await expect(page.getByRole("radio", { name: "24 hr" })).toBeChecked();
+  await expect(page.locator("[data-stay-search]")).toHaveAttribute("data-enhanced", "true");
   await page.getByRole("link", { name: "Tiếng Việt", exact: true }).click();
   await page.getByRole("button", { name: "Xem phòng trống" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tìm phòng nghỉ");
@@ -71,9 +81,20 @@ test("mobile search and language change preserve the dates and package", async (
 });
 
 test("quotes, hold, private access, network recovery, mock payment and staff calendar", async ({ page, browser, request }) => {
-  const parameters = new URLSearchParams({ date, time: "21:30", package: "SHORT" });
+  const time = "21:30";
+  let arrival: string | undefined;
+  for (let days = 53; days <= 62; days++) {
+    const candidate = localParts(new Date(Date.now() + days * DAY)).date;
+    const startAt = localStart(candidate, time);
+    const blocked = await database.occupancy.count({ where: {
+      roomId: "room-101", active: true, startAt: { lt: new Date(+startAt + 330 * MINUTE) }, blockedTo: { gt: startAt },
+    } });
+    if (!blocked) { arrival = candidate; break; }
+  }
+  if (!arrival) throw new Error("No free overnight fixture slot. Prepare an empty *_test database.");
+  const parameters = new URLSearchParams({ date: arrival, time, package: "SHORT" });
   const origin = "http://localhost:3105";
-  const intent = { date, time: "21:30", package: "SHORT", roomId: "room-101" };
+  const intent = { date: arrival, time, package: "SHORT", roomId: "room-101" };
   const quote = await request.post("/api/quotes", { headers: { Origin: origin }, data: intent });
   expect(quote.status()).toBe(200);
   expect((await quote.json()).amount).toBe(275_000);
@@ -91,6 +112,7 @@ test("quotes, hold, private access, network recovery, mock payment and staff cal
   await page.getByRole("button", { name: "Giữ phòng", exact: true }).click();
   await expect(page.getByText("Đang giữ phòng", { exact: true })).toBeVisible();
 
+  await page.screenshot({ path: test.info().outputPath("checkout-fixture.png"), fullPage: true });
   const id = new URL(page.url()).searchParams.get("id");
   expect(id).toBeTruthy();
   const isolated = await browser.newContext({ baseURL: origin });
@@ -128,10 +150,11 @@ test("quotes, hold, private access, network recovery, mock payment and staff cal
   await page.getByLabel("Mật khẩu").fill(password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page.getByRole("heading", { name: "Lịch phòng" })).toBeVisible();
-  await page.getByLabel("Ngày hiển thị").fill(date);
+  await page.getByLabel("Ngày hiển thị").fill(arrival);
   await page.getByRole("button", { name: "Xem lịch" }).click();
   await expect(page.getByText("Khách kiểm thử", { exact: false })).toBeVisible();
   await expect(page.locator(".timeline-row")).toHaveCount(6);
+  await page.screenshot({ path: test.info().outputPath("timeline-fixture.png"), fullPage: true });
   await database.staffSession.updateMany({ where: { staff: { username: owner } }, data: { expiresAt: new Date(0) } });
   await page.reload();
   await expect(page.getByRole("button", { name: "Đăng nhập" })).toBeVisible();
@@ -221,5 +244,77 @@ test("changes duration without navigation, ignores delayed responses and synchro
     await follow.close();
     await database.occupancy.delete({ where: { id: block.id } });
     if (held) await database.occupancy.deleteMany({ where: { bookingId: held } });
+  }
+});
+
+test("owner books by phone, uploads a real fixture image and housekeeping stays scoped", async ({ page, browser }, info) => {
+  const stamp = randomBytes(5).toString("hex");
+  const operator = "e2e-op-" + stamp;
+  const cleaner = "e2e-clean-" + stamp;
+  const digest = await hashPassword(password);
+  await database.staff.createMany({ data: [
+    { username: operator, passwordHash: digest, role: "OWNER" },
+    { username: cleaner, passwordHash: digest, role: "HOUSEKEEPING" },
+  ] });
+  const browserContext = await browser.newContext({ baseURL: "http://localhost:3105" });
+  let imageId: string | undefined;
+  try {
+    const day = localParts(new Date(Date.now() + 51 * DAY)).date;
+    await page.goto("/admin?date=" + day);
+    await page.getByLabel("Tên đăng nhập").fill(operator);
+    await page.getByLabel("Mật khẩu").fill(password);
+    await page.getByRole("button", { name: "Đăng nhập" }).click();
+    await expect(page.getByRole("heading", { name: "Lịch phòng" })).toBeVisible();
+    await page.getByLabel("Ngày hiển thị").fill(day);
+    await page.getByRole("button", { name: "Xem lịch" }).click();
+    const panel = page.locator("details").filter({ has: page.locator("summary").getByText("Nhập đơn hộ", { exact: true }) });
+    await panel.locator("summary").click();
+    await panel.getByRole("combobox", { name: "Phòng", exact: true }).selectOption("room-101");
+    await panel.getByLabel("Ngày đến").fill(day);
+    await panel.getByLabel("Tên khách").fill("Khách đặt hộ kiểm thử");
+    await panel.getByLabel("Số điện thoại").fill(phone);
+    await panel.getByRole("button", { name: "Kiểm tra giá" }).click();
+    await expect(panel.locator("output")).toContainText("275.000");
+    await panel.getByRole("checkbox").check();
+    await panel.getByRole("button", { name: "Giữ phòng cho khách" }).click();
+    await expect(page.getByText("Khách đặt hộ kiểm thử", { exact: false })).toBeVisible();
+    const saved = await database.booking.findFirstOrThrow({ where: { guestPhone: phone, source: "PHONE" } });
+    expect(saved.status).toBe("HELD");
+    expect(saved.environment).toBe("TEST");
+    const image = await sharp({ create: { width: 32, height: 20, channels: 3, background: "#ad8c54" } }).png().toBuffer();
+    const upload = await page.request.post("/api/staff/photos", {
+      headers: { Origin: "http://localhost:3105" },
+      multipart: { roomId: "room-101", altVi: "Ảnh fixture", altEn: "Fixture photo", cover: "on",
+        photo: { name: "fixture.png", mimeType: "image/png", buffer: image } },
+    });
+    expect(upload.status()).toBe(201);
+    const imageResponse = await upload.json();
+    imageId = imageResponse.id;
+    const retrieved = await browserContext.request.get("/api/room-images/" + imageId);
+    expect(retrieved.headers()["content-type"]).toBe("image/webp");
+
+    const other = await browserContext.newPage();
+    await other.goto("/admin");
+    await other.getByLabel("Tên đăng nhập").fill(cleaner);
+    await other.getByLabel("Mật khẩu").fill(password);
+    await other.getByRole("button", { name: "Đăng nhập" }).click();
+    await expect(other.getByRole("heading", { name: "Công việc buồng phòng" })).toBeVisible();
+    const clean = await other.request.get("/api/staff/calendar?date=" + day);
+    expect(clean.status()).toBe(200);
+    expect(await clean.text()).not.toContain(saved.guestName);
+    expect((await other.request.get("/api/staff/config")).status()).toBe(403);
+    expect((await other.request.post("/api/staff/operations", {
+      headers: { Origin: "http://localhost:3105" },
+      data: { action: "verify", id: saved.id, version: saved.version },
+    })).status()).toBe(403);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: info.outputPath("timeline-mobile-fixture.png"), fullPage: true });
+  } finally {
+    await browserContext.close();
+    if (imageId) {
+      const item = await database.roomImage.delete({ where: { id: imageId } });
+      await unlink(join(".local", "test-uploads", item.path)).catch(() => undefined);
+    }
+    await database.staff.deleteMany({ where: { username: { in: [operator, cleaner] } } });
   }
 });

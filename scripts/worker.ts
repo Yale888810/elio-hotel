@@ -1,5 +1,7 @@
+import { writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { db } from "@/lib/db";
+import { processAccessJob } from "@/modules/operations/access";
 import { expireHolds } from "@/modules/booking/holds";
 
 const stop = new AbortController();
@@ -11,6 +13,9 @@ async function run() {
   while (!stop.signal.aborted) {
     try {
       await expireHolds();
+      for (let index = 0; index < 20 && await processAccessJob(); index++) { /* bounded work per tick */ }
+      if (process.env.WORKER_HEARTBEAT) await writeFile(process.env.WORKER_HEARTBEAT, new Date().toISOString());
+      await db().localMail.deleteMany({ where: { expiresAt: { lte: new Date() } } });
     } catch (error) {
       console.error("Hold expiration failed", error instanceof Error ? error.name : typeof error);
     }

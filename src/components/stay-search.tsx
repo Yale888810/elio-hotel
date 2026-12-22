@@ -73,10 +73,11 @@ export function StaySearch({ locale, configs, initial, mode, categories = [], ro
             const open = rooms.filter((room) => room.available);
             const amounts = (open.length ? open : rooms).flatMap((room) => room.amount === null ? [] : [room.amount]);
             const amount = amounts.length ? Math.min(...amounts) : null;
-            const photo = concept[category.slug];
+            const photographed = rooms.find((room) => room.imageId)?.imageId;
+            const photo = photographed ? "/api/room-images/" + photographed : concept[category.slug];
             return <article className="editorial-room" key={category.slug}>
-              {photo && <div className="editorial-photo"><Image src={photo} alt="" fill sizes="(max-width: 700px) 95vw, 47vw" />
-                <span>{t("Hình minh họa", "Concept image")}</span></div>}
+              {photo && <div className="editorial-photo"><Image src={photo} alt="" fill sizes="(max-width: 700px) 95vw, 47vw" unoptimized={Boolean(photographed)} />
+                {!photographed && <span>{t("Hình minh họa", "Concept image")}</span>}</div>}
               <div className="editorial-desc">
                 <div><h3>{category.name}</h3><p className="muted">{live.ready ? t("Còn " + open.length + " phòng", open.length + " rooms available") : "—"}</p></div>
                 {amount !== null && <p className="stay-selected-price" data-price={category.slug}>{money(amount, locale)}</p>}
@@ -101,12 +102,13 @@ export function StaySearch({ locale, configs, initial, mode, categories = [], ro
         {live.ready && !total && <p className="notice">{t("Chưa có phòng trống cho khung giờ này. Hãy chọn giờ gợi ý hoặc xem hạng khác.", "No rooms are available for this time. Try a suggested time or another room category.")}</p>}
         <ul className="room-list">
           {filtered.map((room) => {
-            const photo = concept[room.type];
+            const photo = room.imageId ? "/api/room-images/" + room.imageId : concept[room.type];
             return <li key={room.id} className="room-row" data-room={room.code}>
-              {photo && <div className="room-thumbnail" title={t("Hình minh họa", "Concept image")}><Image src={photo} alt="" fill sizes="142px" /></div>}
+              {photo && <div className="room-thumbnail" title={room.imageId ? room.name : t("Hình minh họa", "Concept image")}><Image src={photo} alt="" fill sizes="142px" unoptimized={Boolean(room.imageId)} /></div>}
               <div className="room-identity">
-                <p aria-label={t("Phòng ", "Room ") + room.code} className="eyebrow">{t("Phòng", "Room")} {room.code}{photo && <small> · {t("Ảnh minh họa", "Concept image")}</small>}</p>
+                <p aria-label={t("Phòng ", "Room ") + room.code} className="eyebrow">{t("Phòng", "Room")} {room.code}{photo && !room.imageId && <small> · {t("Ảnh minh họa", "Concept image")}</small>}</p>
                 <h3>{mode === "rooms" && live.ready ? <Link href={base + "/rooms/" + room.slug + "?" + live.key}>{room.name}</Link> : room.name}</h3>
+                {(locale === "vi" ? room.amenitiesVi : room.amenitiesEn).length > 0 && <small>{(locale === "vi" ? room.amenitiesVi : room.amenitiesEn).slice(0, 4).join(" · ")}</small>}
                 <p className={room.available ? "status-open" : "status-busy"}>{room.available ? t("Còn trống", "Available") : t("Chưa trống", "Unavailable")}</p>
                 {live.ready && room.nextOpening && <Link className="text-link next-slot" href={base + "/rooms?" + stayQuery({ ...live.stay, date: room.nextOpening.date, time: room.nextOpening.time })}
                   onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); live.choose({ ...live.stay, date: room.nextOpening!.date, time: room.nextOpening!.time }); }}>

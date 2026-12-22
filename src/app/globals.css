@@ -283,3 +283,35 @@ button, input, select { font: inherit; }
 .local-date input:focus-visible::-webkit-datetime-edit { opacity: 1; }
 .local-date .date-value { position: absolute; inset: 50% auto auto 0; transform: translateY(-50%); color: var(--black); pointer-events: none; font: 400 14px "Be Vietnam Pro Variable", system-ui, sans-serif; }
 .local-date:has(input:focus-visible) .date-value { display: none; }
+
+.recovery-form { margin-block: 32px; }
+.transfer-panel { display: grid; gap: 10px; }
+.transfer-panel img { border: 1px solid var(--line); }
+.transfer-panel dl > div { display: grid; grid-template-columns: 105px auto; gap: 10px; }
+.checkout-tools { width: 100%; border-block-start: 1px solid var(--line); padding-block: 12px; }
+.checkout-tools summary { cursor: pointer; min-height: 37px; }
+.checkout-tools > :not(summary) { margin-block: 7px; }
+.checkout-tools input, .checkout-tools select { background: var(--paper); border: 1px solid var(--line); padding: 8px; min-height: 41px; margin-inline: 7px; max-width: 100%; }
+
+.staff-quick { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(320px,100%),1fr)); gap: 12px; margin-block: 14px; align-items: start; }
+.staff-quick > details, .booking-tools > details, .admin-bookings details { border: 1px solid var(--line); background: var(--paper); padding: 10px 12px; }
+.staff-quick summary, .booking-tools summary, .admin-bookings summary { cursor: pointer; padding-block: 9px; font-weight: 600; }
+.staff-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-block: 9px; }
+.staff-form label { display: grid; min-width: 124px; gap: 4px; flex: 1 1 145px; font-size: .83rem; }
+.staff-form label.check-row { display: flex; align-items: center; }
+.staff-form input:not([type=checkbox]), .staff-form select, .staff-form textarea { width: 100%; min-height: 44px; background: var(--ivory); border: 1px solid var(--line); padding: 8px; }
+.staff-form .notice, .staff-feedback { flex-basis: 100%; margin-block: 0; }
+.booking-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.booking-tools > details { flex: 1 1 208px; }
+.calendar-now { display: block; z-index: 1; border-left: 2px solid #ad4c28; align-self: stretch; pointer-events: none; }
+.staff-list { display: grid; gap: 8px; margin-block: 10px; }
+.staff-list li { overflow-wrap: anywhere; }
+.gallery-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 9px; }
+.amenities-list { display: flex; flex-wrap: wrap; list-style: none; gap: 12px; padding: 0; color: var(--muted); }
+
+.booking-details-header { display: flex; align-items: center; gap: 12px; }
+.booking-photo { position: relative; width: 74px; aspect-ratio: 1; flex: 0 0 auto; }
+.booking-photo img { object-fit: cover; }
+
+.voucher-entry { display: flex; flex-wrap: wrap; justify-content: start; gap: 8px 12px; align-items: center; margin-block: 12px; }
+.voucher-entry input { min-height: 42px; max-width: 150px; border: 1px solid var(--line); background: var(--paper); padding: 6px; }

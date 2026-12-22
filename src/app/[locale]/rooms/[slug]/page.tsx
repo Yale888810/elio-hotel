@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { RoomGallery } from "@/components/room-gallery";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StaySearch } from "@/components/stay-search";
@@ -20,10 +20,13 @@ export default async function Room({ params, searchParams }: {
   return <div className="content page-space">
     <Link className="text-link" href={"/" + locale + "/rooms?" + stayQuery(initial.stay)}>← {t("Danh sách phòng", "All rooms")}</Link>
     <div className="page-heading"><p className="eyebrow eyebrow-line">{t("Phòng", "Room")} {room.code}</p><h1>{room.roomType.name}</h1></div>
-    {photo && <figure className="room-detail-photo">
-      <div className="editorial-photo"><Image src={photo} fill alt="" sizes="(max-width: 700px) 100vw, 65vw" /></div>
-      <figcaption>{t("Hình minh họa kiến trúc", "Architectural concept image")}</figcaption>
-    </figure>}
+    <RoomGallery locale={locale} photos={room.images.length ? room.images.map((item) => ({
+      source: "/api/room-images/" + item.id, alt: (locale === "vi" ? item.altVi : item.altEn) || room.roomType.name,
+    })) : photo ? [{ source: photo, alt: t("Ảnh minh họa", "Concept image") }] : []} />
+    {(locale === "vi" ? room.roomType.descriptionVi : room.roomType.descriptionEn) && <p>{locale === "vi" ? room.roomType.descriptionVi : room.roomType.descriptionEn}</p>}
+    {(locale === "vi" ? room.roomType.amenitiesVi : room.roomType.amenitiesEn).length > 0 && <ul className="amenities-list">
+      {(locale === "vi" ? room.roomType.amenitiesVi : room.roomType.amenitiesEn).map((item) => <li key={item}>{item}</li>)}
+    </ul>}
     <StaySearch locale={locale} initial={initial} configs={configs} mode="detail" roomId={room.id} />
   </div>;
 }

@@ -7,8 +7,8 @@ import { ArrowRight } from "lucide-react";
 import { errorMessage, message, type Locale } from "@/lib/locale";
 import type { StayRequest } from "@/modules/catalog/settings";
 
-export function HoldForm({ locale, intent, amount, disabled, onConflict }: {
-  locale: Locale; intent: StayRequest & { roomId: string }; amount: number; disabled: boolean; onConflict: (code: string) => void;
+export function HoldForm({ locale, intent, amount, voucher, disabled, onConflict }: {
+  locale: Locale; intent: StayRequest & { roomId: string }; amount: number; voucher?: string; disabled: boolean; onConflict: (code: string) => void;
 }) {
   const t = (vi: string, en: string) => message(locale, vi, en);
   const router = useRouter();
@@ -25,7 +25,7 @@ export function HoldForm({ locale, intent, amount, disabled, onConflict }: {
     const fields = new FormData(event.currentTarget);
     const body = JSON.stringify({
       ...intent, name: fields.get("name"), phone: fields.get("phone"),
-      recoveryEmail: fields.get("email") || undefined,
+      recoveryEmail: fields.get("email") || undefined, voucher,
       expectedAmount: amount, acceptedPolicy: fields.get("policy") === "on",
     });
     if (retry.current?.body !== body) retry.current = { key: crypto.randomUUID(), body };
@@ -60,6 +60,7 @@ export function HoldForm({ locale, intent, amount, disabled, onConflict }: {
     <p className="muted">{t("Bản xem thử. Vui lòng dùng thông tin thử nghiệm.", "Preview. Please use test details.")}</p>
     <label>{t("Họ và tên", "Full name")}<input name="name" autoComplete="name" required minLength={2} maxLength={100} /></label>
     <label>{t("Số điện thoại", "Phone number")}<input name="phone" type="tel" autoComplete="tel" required maxLength={32} /></label>
+    <label>{t("Email khôi phục (không bắt buộc)", "Recovery email (optional)")}<input name="email" type="email" autoComplete="email" maxLength={254} /></label>
     <div className="check-row"><input type="checkbox" id="policy" name="policy" required />
       <label htmlFor="policy">{t("Tôi đồng ý với ", "I agree to the ")}
         <Link href={"/" + locale + "/policies"} target="_blank">{t("điều khoản bản xem thử", "preview terms")}</Link>

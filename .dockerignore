@@ -2,6 +2,7 @@
 .env*
 node_modules
 .next
+.next-e2e
 next-env.d.ts
 *.tsbuildinfo
 src/generated
@@ -11,3 +12,11 @@ test-results
 *.log
 *.dump
 *.zip
+
+**/postgres-data
+**/*.dump
+**/*.dump.*
+**/*.backup
+**/*.sql.gz
+**/*.pem
+**/*.pfx
