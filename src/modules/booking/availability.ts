@@ -1,12 +1,13 @@
 import { db } from "@/lib/db";
 import { Problem } from "@/lib/problem";
-import { BRANCH_ID, type StayRequest } from "@/modules/catalog/settings";
+import { bookingSlot, BRANCH_ID, type StayRequest } from "@/modules/catalog/settings";
 import { surchargeFor, voucherDiscount } from "./prices";
 import { quotedRate, rateFor } from "@/modules/pricing/pricing";
-import { DAY, localParts, stayWindow, timeSlots } from "./time";
+import { BOOKING_HORIZON, DAY, localParts, stayWindow, timeSlots } from "./time";
 import type { Prisma } from "@/generated/prisma/client";
 
 export async function staySettings(client: Prisma.TransactionClient, request: StayRequest) {
+  if (!bookingSlot(request.package)) throw new Problem("INVALID_START", 422);
   const config = await client.stayPackage.findUnique({
     where: { branchId_code: { branchId: BRANCH_ID, code: request.package } },
     include: { branch: true },
@@ -32,7 +33,7 @@ export function overlaps(window: Window, block: Block) {
 
 function nextOpening(request: StayRequest, config: Awaited<ReturnType<typeof staySettings>>, window: Window, blocks: Block[], now: Date) {
   const buffer = config.branch.cleaningBufferMinutes;
-  const horizon = config.branch.horizonDays * DAY;
+  const horizon = Math.min(config.branch.horizonDays * DAY, BOOKING_HORIZON);
   const slots = timeSlots(config);
   const dateStart = new Date(request.date + "T00:00:00+07:00");
   for (let day = 0; day <= 3; day += 1) {

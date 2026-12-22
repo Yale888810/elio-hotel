@@ -4,20 +4,24 @@ import { holdDeadline, localParts, stayWindow, timeSlots } from "@/modules/booki
 import { rateFor, type Rate } from "@/modules/pricing/pricing";
 import { localMockEnabled } from "@/lib/env";
 
-const config = { code: "SHORT", durationMinutes: 300, stepMinutes: 30, firstStartMinute: 0, lastStartMinute: 1410 } as const;
-const start = { date: "2030-01-10", time: "21:30", package: "SHORT" } as const;
+const config = { code: "OVERNIGHT", durationMinutes: 300, stepMinutes: 30, firstStartMinute: 0, lastStartMinute: 1410 } as const;
+const start = { date: "2030-01-10", time: "22:00", package: "OVERNIGHT" } as const;
 const now = new Date("2030-01-10T14:25:00Z");
 
-test("a five-hour stay can cross midnight and includes the configured cleaning buffer", () => {
+test("an overnight booking crosses midnight and includes the configured cleaning buffer", () => {
   const window = stayWindow(start, config, 30, now);
-  assert.equal(window.startAt.toISOString(), "2030-01-10T14:30:00.000Z");
-  assert.deepEqual(localParts(window.endAt), { date: "2030-01-11", time: "02:30" });
-  assert.deepEqual(localParts(window.blockedTo), { date: "2030-01-11", time: "03:00" });
+  assert.equal(window.startAt.toISOString(), "2030-01-10T15:00:00.000Z");
+  assert.deepEqual(localParts(window.endAt), { date: "2030-01-11", time: "12:00" });
+  assert.deepEqual(localParts(window.blockedTo), { date: "2030-01-11", time: "12:30" });
 });
 
-test("a full day ends exactly 24 hours after arrival", () => {
-  const window = stayWindow({ ...start, package: "FULL" }, { ...config, code: "FULL", durationMinutes: 1440 }, 30, now);
-  assert.deepEqual(localParts(window.endAt), { date: "2030-01-11", time: "21:30" });
+test("day slots end on the same date and cannot be forged", () => {
+  const fresh = new Date("2030-01-09T12:00:00Z");
+  for (const [code, time, end] of [["AFTERNOON", "14:00", "17:00"], ["EVENING", "18:00", "21:00"]] as const) {
+    const offer = { ...config, code };
+    assert.deepEqual(localParts(stayWindow({ ...start, package: code, time }, offer, 30, fresh).endAt), { date: start.date, time: end });
+    assert.throws(() => stayWindow({ ...start, package: code, time: "22:00" }, offer, 30, fresh), /INVALID_START/);
+  }
 });
 
 test("hold deadline is capped at ten minutes or the start, whichever comes first", () => {
@@ -29,7 +33,7 @@ test("invalid dates, past times, and off-grid times are rejected", () => {
   assert.throws(() => stayWindow({ ...start, date: "2030-02-30" }, config, 30, now), /INVALID_START/);
   assert.throws(() => stayWindow({ ...start, time: "21:00" }, config, 30, now), /INVALID_START/);
   assert.throws(() => stayWindow({ ...start, time: "21:31" }, config, 30, now), /INVALID_START/);
-  assert.deepEqual(timeSlots({ ...config, firstStartMinute: 420, lastStartMinute: 500 }), ["07:00", "07:30", "08:00"]);
+  assert.deepEqual(timeSlots({ ...config, firstStartMinute: 420, lastStartMinute: 500 }), ["22:00"]);
 });
 
 test("a local holiday rate outranks weekend and weekday rates", () => {

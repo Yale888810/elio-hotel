@@ -1,8 +1,9 @@
 import { db } from "@/lib/db";
-import { BRANCH_ID } from "./settings";
+import { BOOKING_SLOTS, BRANCH_ID } from "./settings";
 
-export function hotelPackages() {
-  return db().stayPackage.findMany({ where: { branchId: BRANCH_ID }, orderBy: { code: "asc" } });
+export async function hotelPackages() {
+  const rows = await db().stayPackage.findMany({ where: { branchId: BRANCH_ID, code: { in: BOOKING_SLOTS.map((slot) => slot.code) } } });
+  return BOOKING_SLOTS.flatMap((slot) => rows.filter((row) => row.code === slot.code));
 }
 
 export function roomTypes() {

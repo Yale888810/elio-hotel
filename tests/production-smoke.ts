@@ -16,9 +16,9 @@ process.env.DATABASE_URL = testDatabaseUrl();
 Object.assign(process.env, { APP_MODE: "local", PUBLIC_URL: "http://localhost:3110", PAYMENT_PROVIDER: "mock", LOCK_PROVIDER: "disabled" });
 const client = db();
 const identity = "prod-fixture-" + randomBytes(6).toString("hex");
-const date = localParts(new Date(Date.now() + 103 * DAY)).date;
-const draft = { date, time: "09:00", package: "SHORT" as const, roomId: "room-201", name: "Synthetic production smoke",
-  phone: "+8490" + randomInt(1_000_000, 10_000_000), expectedAmount: 325_000, acceptedPolicy: true as const };
+const date = localParts(new Date(Date.now() + 27 * DAY)).date;
+const draft = { date, time: "14:00", package: "AFTERNOON" as const, roomId: "room-201", name: "Synthetic production smoke",
+  phone: "+8490" + randomInt(1_000_000, 10_000_000), expectedAmount: 249_000, acceptedPolicy: true as const };
 
 async function server(port: number, mode: "disabled" | "manual", check: (base: string) => Promise<void>) {
   const base = "http://localhost:" + port;

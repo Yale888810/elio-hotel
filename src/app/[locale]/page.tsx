@@ -23,7 +23,7 @@ export default async function Home({ params, searchParams }: { params: Promise<{
       <div className="hero-content">
         <p className="eyebrow hero-kicker"><span /> {t("Cần Thơ, Việt Nam", "Can Tho, Vietnam")}</p>
         <h1>{t("Một khoảng riêng", "A moment of your own")}<br /><em>{t("giữa Cần Thơ", "in Cần Thơ")}</em></h1>
-        <p className="hero-intro">{t("Chọn giờ đến và khoảng lưu trú phù hợp với nhịp ngày của bạn.", "Choose an arrival time and stay length that fit your day.")}</p>
+        <p className="hero-intro">{t("Chọn một trong ba ca lưu trú tại ELIO.", "Choose from three daily stays at ELIO.")}</p>
         <Link href="#dat-phong" className="hero-link">{t("Xem phòng trống", "Find availability")} <ArrowDown aria-hidden size={16} /></Link>
       </div>
       <p className="hero-caption">{preview ? t("Hình minh họa · Bản xem thử", "Concept image · Preview") : t("Hình minh họa", "Concept image")}</p>
@@ -35,7 +35,7 @@ export default async function Home({ params, searchParams }: { params: Promise<{
         <div className="section-heading"><h2>{t("Từ chọn giờ đến nhận phòng", "From search to arrival")}</h2>
           <Link className="text-link" href={base + "/help"}>{t("Xem hướng dẫn", "Read the guide")} <ArrowUpRight size={16} aria-hidden /></Link></div>
         <ol>
-          <li><h3>{t("Chọn giờ đến", "Choose your arrival")}</h3><p>{t("Chọn ngày, giờ nhận phòng và gói lưu trú.", "Select an arrival date, time and stay length.")}</p></li>
+          <li><h3>{t("Chọn giờ đến", "Choose your arrival")}</h3><p>{t("Chọn ngày và một trong ba khung giờ.", "Pick a date and one of three time slots.")}</p></li>
           <li><h3>{t("Kiểm tra và giữ phòng", "Review and hold")}</h3><p>{t("Xem giờ trả phòng và tổng giá trước khi xác nhận lượt giữ.", "Review your departure time and price before placing the hold.")}</p></li>
           <li><h3>{t("Nhận phòng có hỗ trợ", "Staff-assisted check-in")}</h3><p>{t("Nhân viên hỗ trợ nhận phòng sau khi xác minh khách.", "Staff will assist with check-in after verifying your details.")}</p></li>
         </ol>
@@ -44,7 +44,7 @@ export default async function Home({ params, searchParams }: { params: Promise<{
     <section className="faq content">
       <h2>{t("Câu hỏi thường gặp", "Frequently asked questions")}</h2>
       <details><summary>{t("Giờ trả phòng được tính thế nào?", "How is departure time calculated?")}</summary>
-        <p>{t("Giờ trả phòng tính từ giờ bạn chọn cộng với thời lượng của gói. Bạn sẽ thấy cả ngày và giờ trước khi giữ phòng.", "Departure is your selected arrival time plus the stay length. You’ll see the date and time before placing a hold.")}</p></details>
+        <p>{t("Ca chiều trả phòng lúc 17:00, ca tối lúc 21:00 và ca qua đêm lúc 12:00 hôm sau.", "Afternoon stays end at 17:00, evening stays at 21:00 and overnight stays at noon the next day.")}</p></details>
       <details><summary>{t("Tôi cần tài khoản để giữ phòng không?", "Do I need an account to hold a room?")}</summary>
         <p>{t("Bạn có thể giữ phòng và tra cứu đơn trên cùng trình duyệt.", "You can hold a room and reopen your booking in the same browser.")} <Link className="text-link" href={base + "/lookup"}>{t("Tra cứu đặt phòng", "Find your booking")}</Link></p></details>
       <details><summary>{t("Tôi kiểm tra thanh toán ở đâu?", "Where can I check my payment?")}</summary>

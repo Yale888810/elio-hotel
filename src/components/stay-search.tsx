@@ -5,13 +5,43 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { errorMessage, message, type Locale } from "@/lib/locale";
-import type { StayConfig } from "@/modules/catalog/settings";
+import { BOOKING_SLOTS, type StayConfig } from "@/modules/catalog/settings";
 import type { InitialSearch } from "@/modules/booking/search";
 import { stayQuery } from "@/modules/booking/stay-selection";
 import { timeLabel } from "@/modules/booking/time";
 import { money } from "@/modules/pricing/pricing";
 import { StayForm } from "./stay-form";
 import { useLiveStay } from "./use-live-stay";
+
+type Schedule = { slots: { code: string; rooms: { id: string; type: string; available: boolean; amount: number | null }[] | null }[] };
+
+function useSchedule(date: string, enabled: boolean) {
+  const [view, setView] = useState<{ date: string; slots: Schedule["slots"] }>();
+  useEffect(() => {
+    if (!date || !enabled) return;
+    let active = true;
+    let controller: AbortController | undefined;
+    async function load() {
+      if (document.hidden || controller) return;
+      const request = new AbortController();
+      controller = request;
+      try {
+        const response = await fetch("/api/availability?" + new URLSearchParams({ date, view: "schedule" }), {
+          cache: "no-store", signal: request.signal,
+        });
+        const data: Schedule = await response.json();
+        if (active) setView({ date, slots: response.ok ? data.slots : [] });
+      } catch {
+        if (active) setView({ date, slots: [] });
+      } finally { controller = undefined; }
+    }
+    void load();
+    const timer = window.setInterval(load, 12000);
+    document.addEventListener("visibilitychange", load);
+    return () => { active = false; controller?.abort(); window.clearInterval(timer); document.removeEventListener("visibilitychange", load); };
+  }, [date, enabled]);
+  return view?.date === date ? view.slots : undefined;
+}
 
 const concept = { serein: "/images/serein.webp", lumiere: "/images/lumiere.webp" } as Record<string, string | undefined>;
 
@@ -20,6 +50,7 @@ export function StaySearch({ locale, configs, initial, mode, categories = [], ro
   categories?: { slug: string; name: string }[]; roomId?: string; initialType?: string;
 }) {
   const live = useLiveStay(initial, configs);
+  const schedule = useSchedule(live.stay.date, mode === "home");
   const [type, setType] = useState(initialType);
   const t = (vi: string, en: string) => message(locale, vi, en);
   const base = "/" + locale;
@@ -82,8 +113,25 @@ export function StaySearch({ locale, configs, initial, mode, categories = [], ro
                 <div><h3>{category.name}</h3><p className="muted">{live.ready ? t("Còn " + open.length + " phòng", open.length + " rooms available") : "—"}</p></div>
                 {amount !== null && <p className="stay-selected-price" data-price={category.slug}>{money(amount, locale)}</p>}
               </div>
-              {live.ready && open.length > 0 && <Link className="text-link" href={list + "&type=" + encodeURIComponent(category.slug)}>
-                {t("Xem phòng hạng này", "View these rooms")} <ArrowRight aria-hidden size={16} /></Link>}
+              <ul className="room-slot-list" aria-label={t("Lịch ca", "Room schedule")}>
+                {BOOKING_SLOTS.map((slot) => {
+                  const result = schedule?.find((entry) => entry.code === slot.code);
+                  const candidates = result?.rooms?.filter((room) => room.type === category.slug) ?? [];
+                  const room = candidates.find((item) => item.available);
+                  const text = !schedule ? t("Đang kiểm tra", "Checking") : !result ? t("Chưa tải được", "Unavailable to load")
+                    : result.rooms === null ? t("Đã đóng", "Closed")
+                      : t("Hết chỗ", "Unavailable");
+                  const href = base + "/book?" + stayQuery({ date: live.stay.date, package: slot.code, time: slot.time }) +
+                    "&roomId=" + encodeURIComponent(room?.id ?? "");
+                  return <li key={slot.code}>
+                    <span>{slot.time}–{slot.end}{slot.code === "OVERNIGHT" && <small>{t("Hôm sau", "Next day")}</small>}</span>
+                    {room && room.amount !== null ? <Link className="text-link" href={href}
+                      aria-label={category.name + " " + slot.time + " · " + money(room.amount, locale)}>
+                      {money(room.amount, locale)} <ArrowRight size={14} aria-hidden />
+                    </Link> : <small className="muted">{text}</small>}
+                  </li>;
+                })}
+              </ul>
             </article>;
           })}
         </div>

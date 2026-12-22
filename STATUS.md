@@ -1,5 +1,11 @@
 # Trạng thái ELIO HOTEL
 
+## Bản phát hành trên localhost
+
+- Đặt hai phòng theo ba ca cố định. Lịch trên trang chủ so sánh giá và trạng thái từng ca. Các đơn đã lập giữ nguyên dữ liệu.
+- Đã xác minh Google OAuth với Chrome trên máy. Pancake xác nhận quyền đọc cửa hàng. Phần thu tiền tự động và khóa thật đang chờ nghiệm thu.
+- Xem [tiêu chí bàn giao](docs/RELEASE-CHECKLIST.md) và [runbook](deploy/RUNBOOK.md).
+
 ## Pancake POS trên localhost
 
 - Nhánh `feature/payment-pancake` kiểm tra quyền đọc shop và lịch sử giao dịch, nhận thông báo đơn hàng thử. Chưa kiểm chứng dữ liệu thật, QR theo booking hoặc báo có của ngân hàng.

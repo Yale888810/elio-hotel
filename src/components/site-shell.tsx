@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowUpRight, MessageCircle, UserRound } from "lucide-react";
 import { LanguageSwitch } from "./language-switch";
+import { ThemeToggle } from "./theme-toggle";
 import { message, type Locale } from "@/lib/locale";
 import type { GuestSettings } from "@/modules/catalog/guest-settings";
 import { logoutCustomer } from "@/app/[locale]/account/actions";
@@ -24,16 +25,18 @@ export function Header({ locale, signedIn }: { locale: Locale; signedIn: boolean
     </nav>
     <div className="header-actions">
       <Suspense fallback={<span className="lang-switch">{locale.toUpperCase()}</span>}><LanguageSwitch locale={locale} /></Suspense>
+      <ThemeToggle locale={locale} />
       {signedIn ? <details className="account-menu">
-        <summary className="header-account"><UserRound size={16} aria-hidden />{message(locale, "Tài khoản", "Account")}</summary>
+        <summary className="header-account" aria-label={message(locale, "Tài khoản", "Account")}>
+          <UserRound size={16} aria-hidden /><span>{message(locale, "Tài khoản", "Account")}</span></summary>
         <div className="account-menu-panel">
           <Link href={home + "/account#bookings"}>{message(locale, "Lịch sử đặt phòng", "Booking history")}</Link>
           <Link href={home + "/account#profile"}>{message(locale, "Thông tin cá nhân", "Personal details")}</Link>
           <form action={logoutCustomer}><input type="hidden" name="lang" value={locale} />
             <button type="submit" className="text-link">{message(locale, "Đăng xuất", "Sign out")}</button></form>
         </div>
-      </details> : <Link href={home + "/account"} className="header-account">
-        <UserRound size={16} aria-hidden />{message(locale, "Đăng nhập", "Sign in")}</Link>}
+      </details> : <Link href={home + "/account"} className="header-account" aria-label={message(locale, "Đăng nhập", "Sign in")}>
+        <UserRound size={16} aria-hidden /><span>{message(locale, "Đăng nhập", "Sign in")}</span></Link>}
       <Link className="button header-book" href={home + "#dat-phong"}>
         {message(locale, "Đặt phòng", "Book a room")} <ArrowUpRight size={15} aria-hidden />
       </Link>

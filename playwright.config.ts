@@ -5,11 +5,12 @@ import { testDatabaseUrl } from "./tests/test-database-url";
 
 const baseURL = "http://localhost:3105";
 const sepay = process.env.ELIO_E2E_MODE === "sepay";
-const engine = process.env.ELIO_BROWSER === "firefox" ? "firefox" : "chromium";
+const requestedBrowser = process.env.ELIO_BROWSER;
+const engine = requestedBrowser === "firefox" || requestedBrowser === "webkit" ? requestedBrowser : "chromium";
 const webhookSecret = sepay ? (process.env.ELIO_SEPAY_FIXTURE_SECRET ||= randomBytes(32).toString("hex")) : "";
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: sepay ? "**/sepay.spec.ts" : ["**/stay.spec.ts", "**/guest-account.spec.ts"],
+  testMatch: sepay ? "**/sepay.spec.ts" : ["**/stay.spec.ts", "**/guest-account.spec.ts", "**/mobile-theme.spec.ts"],
   timeout: 90_000,
   expect: { timeout: 12_000 },
   workers: 1,

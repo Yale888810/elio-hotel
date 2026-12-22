@@ -8,7 +8,7 @@ import { errorMessage, message, type Locale } from "@/lib/locale";
 import type { GuestView } from "@/modules/booking/guest-view";
 import { timeLabel } from "@/modules/booking/time";
 import { money } from "@/modules/pricing/pricing";
-import type { StayCode } from "@/modules/catalog/settings";
+import { bookingSlot, type StayCode } from "@/modules/catalog/settings";
 
 function Transfer({ details, locale }: { details: NonNullable<GuestView["payment"]>; locale: Locale }) {
   const [copied, setCopied] = useState("");
@@ -165,7 +165,7 @@ export function CheckoutPanel({ locale, initial }: { locale: Locale; initial: Gu
           <strong>{access.code}</strong>
           <small>{t("Hết hiệu lực lúc", "Valid until")} {timeLabel(access.endsAt, locale)}</small>
         </> : t("Nhận phòng với sự hỗ trợ của nhân viên.", "Staff will assist you during check-in.")}</div>}
-        {paid && !booking.cancellation && booking.stayStatus !== "CHECKED_OUT" && new Date(booking.endAt) > new Date(booking.serverNow) &&
+        {paid && (!bookingSlot(booking.package) || booking.extension) && !booking.cancellation && booking.stayStatus !== "CHECKED_OUT" && new Date(booking.endAt) > new Date(booking.serverNow) &&
           <details className="checkout-tools">
             <summary>{t("Gia hạn lưu trú", "Extend your stay")}</summary>
             {booking.extension ? <>

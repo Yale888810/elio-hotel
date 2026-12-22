@@ -1,6 +1,6 @@
 # Elio Hotel
 
-[Kiểm tra Pancake POS trên localhost](docs/PANCAKE.md)
+[Nghiệm thu bản phát hành](docs/RELEASE-CHECKLIST.md) · [Kiểm tra Pancake POS trên localhost](docs/PANCAKE.md)
 
 Website đặt phòng theo giờ của Elio Hotel tại Cần Thơ. Bản nghiệm thu chạy trên PostgreSQL, có lịch chọn ngày, bảng chọn giờ, đăng nhập Google cho khách, quản lý PIN có hỗ trợ và liên hệ cấu hình từ trang quản trị. Xem [REVIEW-HANDOFF.md](REVIEW-HANDOFF.md) để biết bằng chứng và phần chờ nghiệm thu thực tế.
 
@@ -59,7 +59,7 @@ $pgCtl = 'D:\TOYS\POSTGRES\bin\pg_ctl.exe'
 3. Sau khi giữ phòng, mở lại cùng khung giờ ở cửa sổ riêng tư. Phòng đó phải hiện chưa trống.
 4. Trở về cửa sổ ban đầu, chọn **Mô phỏng đã thanh toán** và tải lại trang xác nhận. Trang tra cứu hỗ trợ phiên hiện tại. Với email thử đã nhập khi giữ phòng, có thể nhận mã một lần trong hộp thư local và mở từ một trình duyệt khác.
 
-Giá mẫu là 275.000đ và 550.000đ cho Elio Serein, 325.000đ và 650.000đ cho Elio Lumière. Gói mặc định dài 5 giờ hoặc 24 giờ, bắt đầu mỗi 30 phút, có 30 phút đệm. Ngày bắt đầu theo giờ Việt Nam quyết định giá. Giá theo ngày cụ thể được ưu tiên trước giá cuối tuần, rồi đến giá thường. Dữ liệu mẫu chỉ có giá thường. Lượt giữ hết hạn sau tối đa 10 phút hoặc tới giờ nhận nếu đến sớm hơn.
+ELIO bán hai phòng Serein và Lumière theo ba ca cố định. Ca chiều 14:00–17:00 và ca tối 18:00–21:00 có giá tạm 199.000đ cho Serein và 249.000đ cho Lumière. Ca qua đêm 22:00–12:00 hôm sau có giá tạm 349.000đ và 449.000đ. Quản trị chỉnh giá từng ca với ưu tiên ngày cụ thể, cuối tuần rồi đến giá thường. Khách chọn trong vòng 30 ngày và giữ phòng tối đa 10 phút, rút ngắn nếu sắp đến ca. Hệ thống giữ thời gian và giá của đơn cũ.
 
 ## Tài khoản chủ và lịch phòng
 

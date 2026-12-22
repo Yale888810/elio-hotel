@@ -24,11 +24,11 @@ test("signed SePay notifications update the active checkout and unlock a test co
   const secret = process.env.ELIO_SEPAY_FIXTURE_SECRET;
   if (!secret) throw new Error("Missing Playwright fixture secret");
 
-  async function hold(roomId: string, expectedAmount: number) {
-    const date = localParts(new Date(Date.now() + 121 * DAY)).date;
+  async function hold(roomId: string, expectedAmount: number, offset = 21) {
+    const date = localParts(new Date(Date.now() + offset * DAY)).date;
     const created = await page.request.post("/api/bookings", { headers: { Origin: origin, "Idempotency-Key": randomUUID() }, data: {
       name: "Khách thử SePay", phone: "+8490" + randomInt(1_000_000, 10_000_000), expectedAmount, acceptedPolicy: true,
-      roomId, date, time: "09:30", package: "SHORT",
+      roomId, date, time: "14:00", package: "AFTERNOON",
     } });
     expect(created.status()).toBe(201);
     const { id } = await created.json() as { id: string };
@@ -56,9 +56,9 @@ test("signed SePay notifications update the active checkout and unlock a test co
   }
 
   try {
-    const target = await hold("room-101", 275_000);
-    const other = await hold("room-102", 275_000);
-    const late = await hold("room-103", 275_000);
+    const target = await hold("room-101", 199_000);
+    const other = await hold("room-201", 249_000);
+    const late = await hold("room-101", 199_000, 22);
     await page.goto("/vi/checkout?id=" + target.id);
     await expect(page.getByText("Đang giữ phòng", { exact: true })).toBeVisible();
     await expect(page.getByText("Thanh toán mô phỏng bằng webhook SePay.", { exact: false })).toBeVisible();

@@ -12,11 +12,11 @@ process.env.DATABASE_URL = testDatabaseUrl();
 const client = db();
 const numbers = new Set<string>();
 
-function request(roomId: string, days: number, time: string, expectedAmount = 275_000): HoldRequest {
+function request(roomId: string, days: number, time: string, expectedAmount = roomId === "room-201" ? 249_000 : 199_000): HoldRequest {
   const phone = "+8490" + randomInt(1_000_000, 10_000_000);
   numbers.add(phone);
   return {
-    roomId, date: localParts(new Date(Date.now() + days * DAY)).date, time, package: "SHORT",
+    roomId, date: localParts(new Date(Date.now() + days * DAY)).date, time, package: "AFTERNOON",
     name: "Integration guest", phone, expectedAmount, acceptedPolicy: true,
   };
 }
@@ -31,22 +31,21 @@ after(async () => {
   await client.$disconnect();
 });
 
-test("visible catalog has five rooms and the server quotes all four seed prices", async () => {
-  const short = request("room-101", 80, "07:00");
+test("visible catalog has two rooms and the server quotes all six prices", async () => {
+  const short = request("room-101", 22, "14:00");
   const results = await availability(short);
-  assert.equal(results.rooms.length, 5);
-  for (const [room, pack, price] of [
-    ["room-101", "SHORT", 275000], ["room-101", "FULL", 550000],
-    ["room-201", "SHORT", 325000], ["room-201", "FULL", 650000],
-  ] as const) {
-    assert.equal((await getQuote(client, room, { ...short, package: pack }, new Date())).amount, price);
+  assert.equal(results.rooms.length, 2);
+  for (const [room, base, overnight] of [["room-101", 199000, 349000], ["room-201", 249000, 449000]] as const) {
+    for (const [pack, time, price] of [["AFTERNOON", "14:00", base], ["EVENING", "18:00", base], ["OVERNIGHT", "22:00", overnight]] as const) {
+      assert.equal((await getQuote(client, room, { ...short, package: pack, time }, new Date())).amount, price);
+    }
   }
   await assert.rejects(holdRoom({ ...short, expectedAmount: 1 }, randomUUID()), /QUOTE_CHANGED/);
 });
 
 test("concurrent holds are exclusive, retries are idempotent, and the cleaning boundary is half-open", async () => {
-  const first = request("room-101", 81, "21:30");
-  const second = request("room-101", 81, "21:30");
+  const first = request("room-101", 23, "14:00");
+  const second = request("room-101", 23, "14:00");
   const ids = [randomUUID(), randomUUID()];
   const results = await Promise.allSettled([holdRoom(first, ids[0]), holdRoom(second, ids[1])]);
   assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
@@ -65,10 +64,9 @@ test("concurrent holds are exclusive, retries are idempotent, and the cleaning b
     data: { roomId: booking.roomId, kind: "MAINTENANCE", startAt: occupancy.startAt, endAt: occupancy.endAt, blockedTo: occupancy.endAt },
   }), /occupancies_no_overlap/);
 
-  const before = request("room-101", 82, "02:30");
-  await assert.rejects(holdRoom(before, randomUUID()), /ROOM_UNAVAILABLE/);
-  const exact = await holdRoom({ ...before, time: "03:00" }, randomUUID());
-  assert.equal(exact.booking.startAt.toISOString(), occupancy.blockedTo.toISOString());
+  const next = await holdRoom({ ...request("room-101", 23, "18:00"), package: "EVENING" }, randomUUID());
+  assert.ok(next.booking.startAt >= occupancy.blockedTo);
+  await assert.rejects(holdRoom(request("room-101", 23, "17:30"), randomUUID()), /INVALID_START/);
 
   await assert.rejects(guestBooking(booking.id, undefined), /NOT_FOUND/);
   await assert.rejects(guestBooking(booking.id, guestToken(booking.id, randomUUID())), /NOT_FOUND/);
@@ -76,7 +74,7 @@ test("concurrent holds are exclusive, retries are idempotent, and the cleaning b
 });
 
 test("the worker releases a completed ten-minute hold and an expired hold cannot be paid", async () => {
-  const input = request("room-102", 83, "07:00");
+  const input = request("room-101", 24, "14:00");
   const { booking } = await holdRoom(input, randomUUID());
   assert.ok(booking.holdExpiresAt.valueOf() - booking.createdAt.valueOf() <= 600_000);
   await expireHolds(booking.holdExpiresAt);
@@ -84,13 +82,13 @@ test("the worker releases a completed ten-minute hold and an expired hold cannot
   assert.equal(expired.status, "EXPIRED");
   assert.equal(expired.occupancy?.active, false);
   await assert.rejects(simulatePayment(expired), /HOLD_EXPIRED/);
-  const replacement = await holdRoom({ ...input, phone: request("room-102", 83, "07:00").phone }, randomUUID());
+  const replacement = await holdRoom({ ...input, phone: request("room-101", 24, "14:00").phone }, randomUUID());
   assert.notEqual(replacement.booking.id, expired.id);
 });
 
-test("two same-price bookings and repeat mock payment remain distinct and consistent", async () => {
-  const first = await holdRoom(request("room-102", 84, "11:00"), randomUUID());
-  const second = await holdRoom(request("room-103", 84, "11:00"), randomUUID());
+test("two bookings and repeat mock payment remain distinct and consistent", async () => {
+  const first = await holdRoom(request("room-101", 25, "14:00"), randomUUID());
+  const second = await holdRoom(request("room-201", 25, "14:00"), randomUUID());
   const payments = await Promise.all([simulatePayment(first.booking), simulatePayment(first.booking)]);
   assert.ok(payments.every((item) => item.status === "PAID"));
   assert.equal((await simulatePayment(second.booking)).status, "PAID");

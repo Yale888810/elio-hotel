@@ -44,10 +44,10 @@ test("customer history, profile, guest claim and staff permissions stay isolated
     await context.addCookies([{ name: "elio_customer", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
   }
   async function hold(context: typeof secondBrowser, roomId: string) {
-    const date = localParts(new Date(Date.now() + 118 * DAY)).date;
+    const date = localParts(new Date(Date.now() + 15 * DAY)).date;
     const response = await context.request.post("/api/bookings", { headers: { Origin: origin, "Idempotency-Key": randomUUID() },
-      data: { name: "Khách thử tài khoản", phone: phone(), date, time: "19:30", package: "SHORT", roomId,
-        expectedAmount: 325_000, acceptedPolicy: true },
+      data: { name: "Khách thử tài khoản", phone: phone(), date, time: "14:00", package: "AFTERNOON", roomId,
+        expectedAmount: roomId === "room-201" ? 249_000 : 199_000, acceptedPolicy: true },
     });
     expect(response.status()).toBe(201);
     const { id } = await response.json() as { id: string };
@@ -66,7 +66,7 @@ test("customer history, profile, guest claim and staff permissions stay isolated
     await page.getByRole("link", { name: "Chi tiết", exact: true }).click();
     await expect(page.getByText("Đang giữ phòng", { exact: true })).toBeVisible();
 
-    const guestId = await hold(anonymous, "room-202");
+    const guestId = await hold(anonymous, "room-101");
     const sessionBeforeClaim = await anonymous.cookies();
     await authenticate(anonymous, customer.id);
     const guestPage = await anonymous.newPage();
@@ -82,6 +82,10 @@ test("customer history, profile, guest claim and staff permissions stay isolated
     await page.getByRole("button", { name: "Lưu thông tin" }).click();
     await expect(page.getByText("Đã lưu thông tin.")).toBeVisible();
     await page.screenshot({ path: info.outputPath("customer-account.png"), fullPage: true, caret: "initial" });
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.getByRole("button", { name: "Chế độ tối" }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath("customer-account-dark-320.png"), fullPage: true, caret: "initial" });
     await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
     await expect(page.getByRole("link", { name: "Đăng nhập bằng Google" })).toBeVisible();
     expect((await page.request.get("/api/bookings/" + id)).status()).toBe(404);
@@ -141,12 +145,12 @@ test("owner contact settings populate mobile support without covering booking co
 test("manager records and revokes a manual test code from the calendar", async ({ page }, info) => {
   const password = randomBytes(24).toString("base64url");
   const staff = await database.staff.create({ data: { role: "MANAGER", username: "e2e-pin-" + randomBytes(5).toString("hex"), passwordHash: await hashPassword(password) } });
-  const date = localParts(new Date(Date.now() + 126 * DAY)).date;
+  const date = localParts(new Date(Date.now() + 16 * DAY)).date;
   let id: string | undefined;
   try {
     const created = await page.request.post("/api/bookings", { headers: { Origin: origin, "Idempotency-Key": randomUUID() }, data: {
-      name: "Khách thử mã thủ công", phone: phone(), date, time: "10:00", package: "SHORT", roomId: "room-101",
-      expectedAmount: 275_000, acceptedPolicy: true,
+      name: "Khách thử mã thủ công", phone: phone(), date, time: "14:00", package: "AFTERNOON", roomId: "room-101",
+      expectedAmount: 199_000, acceptedPolicy: true,
     } });
     expect(created.status()).toBe(201);
     id = (await created.json()).id;
@@ -167,6 +171,9 @@ test("manager records and revokes a manual test code from the calendar", async (
     await expect(tools.getByText("Chưa có mã đang hiển thị cho khách.")).toBeVisible();
     await tools.getByRole("button", { name: "Xem nhật ký mã" }).click();
     await expect(tools.getByText("Xác nhận thu hồi", { exact: false })).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.getByRole("button", { name: "Chế độ tối" }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath("admin-access.png"), fullPage: true, caret: "initial" });
   } finally {
     if (id) await database.$transaction([

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
+import { BOOKING_SLOTS, bookingSlot } from "@/modules/catalog/settings";
 import { errorMessage } from "@/lib/locale";
 
 export function field(form: FormData, name: string) {
@@ -57,14 +58,15 @@ export function RoomPicker({ rooms, initial }: { rooms: { id: string; code: stri
   </select></label>;
 }
 
-export function StayInputs({ date, time = "12:00", code = "SHORT" }: { date: string; time?: string; code?: string }) {
+export function StayInputs({ date, code = "AFTERNOON" }: { date: string; time?: string; code?: string }) {
   return <>
     <label>Ngày đến<input name="date" type="date" defaultValue={date} required /></label>
-    <label>Giờ đến<input name="time" type="time" defaultValue={time} required /></label>
-    <label>Gói<select name="package" defaultValue={code}><option value="SHORT">Gói ngắn</option><option value="FULL">Gói dài</option></select></label>
+    <label>Khung giờ<select name="package" defaultValue={bookingSlot(code)?.code ?? "AFTERNOON"}>
+      {BOOKING_SLOTS.map((slot) => <option key={slot.code} value={slot.code}>{slot.time}–{slot.end} {slot.code === "OVERNIGHT" ? "hôm sau" : ""}</option>)}
+    </select></label>
   </>;
 }
 
 export function formStay(form: FormData) {
-  return { date: field(form, "date"), time: field(form, "time"), package: field(form, "package") };
+  return { date: field(form, "date"), time: bookingSlot(field(form, "package"))?.time ?? "", package: field(form, "package") };
 }

@@ -1,5 +1,7 @@
 # ELIO HOTEL · Hồ sơ review kỹ thuật
 
+Bản trên nhánh `release/next` dùng hai phòng và ba ca cố định. Xem [tiêu chí và kết quả nghiệm thu](docs/RELEASE-CHECKLIST.md) cho bản này. Các mốc bên dưới ghi lại cấu hình và kết quả trước khi thay đổi nghiệp vụ đặt phòng.
+
 Nhánh Pancake chỉ kiểm tra quyền đọc và ghi nhận sự kiện đơn thử. Xem [phạm vi và giới hạn](docs/PANCAKE.md). Chạy `npm.cmd run test:integration --` với PostgreSQL test đã chuẩn bị để kiểm tra lại.
 
 ## Mốc tài khoản, chọn giờ và nhận phòng thủ công

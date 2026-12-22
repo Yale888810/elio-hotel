@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { readTheme, themeCookie } from "@/lib/theme";
 import "@fontsource-variable/cormorant-garamond";
 import "@fontsource/be-vietnam-pro/400.css";
 import "@fontsource/be-vietnam-pro/500.css";
@@ -13,6 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const locale = (await headers()).get("x-elio-locale") === "en" ? "en" : "vi";
-  return <html lang={locale}><body>{children}</body></html>;
+  const [requestHeaders, preferences] = await Promise.all([headers(), cookies()]);
+  const locale = requestHeaders.get("x-elio-locale") === "en" ? "en" : "vi";
+  return <html lang={locale} data-theme={readTheme(preferences.get(themeCookie)?.value)}><body>{children}</body></html>;
 }

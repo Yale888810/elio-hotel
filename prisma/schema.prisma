@@ -11,6 +11,9 @@ datasource db {
 enum PackageCode {
   SHORT
   FULL
+  AFTERNOON
+  EVENING
+  OVERNIGHT
 }
 
 enum RateKind {

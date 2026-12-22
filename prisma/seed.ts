@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { BRANCH_ID } from "@/modules/catalog/settings";
+import { BOOKING_SLOTS, BRANCH_ID } from "@/modules/catalog/settings";
 
 async function seed() {
   if (process.env.APP_MODE !== "local" || process.env.NODE_ENV === "production") throw new Error("Seed is local only");
@@ -9,15 +9,17 @@ async function seed() {
       where: { id: BRANCH_ID }, update: {},
       create: { id: BRANCH_ID, name: "Elio Hotel · Cần Thơ", cleaningBufferMinutes: 30 },
     });
-    for (const [code, durationMinutes] of [["SHORT", 300], ["FULL", 1440]] as const) {
+    for (const { code, durationMinutes, time } of BOOKING_SLOTS) {
+      const [hour, minute] = time.split(":").map(Number);
+      const start = hour * 60 + minute;
       await tx.stayPackage.upsert({
         where: { branchId_code: { branchId: BRANCH_ID, code } }, update: {},
-        create: { branchId: BRANCH_ID, code, durationMinutes, stepMinutes: 30, firstStartMinute: 0, lastStartMinute: 1410 },
+        create: { branchId: BRANCH_ID, code, durationMinutes, stepMinutes: 30, firstStartMinute: start, lastStartMinute: start },
       });
     }
     for (const type of [
-      { id: "serein", name: "Elio Serein", rooms: ["101", "102", "103"], short: 275_000, full: 550_000 },
-      { id: "lumiere", name: "Elio Lumière", rooms: ["201", "202"], short: 325_000, full: 650_000 },
+      { id: "serein", name: "Elio Serein", rooms: ["101"], short: 199_000, full: 349_000 },
+      { id: "lumiere", name: "Elio Lumière", rooms: ["201"], short: 249_000, full: 449_000 },
     ]) {
       await tx.roomType.upsert({
         where: { id: type.id }, update: {},
@@ -29,7 +31,7 @@ async function seed() {
           create: { id: "room-" + code, branchId: BRANCH_ID, roomTypeId: type.id, code, slug: "elio-" + type.id + "-" + code },
         });
       }
-      for (const [packageCode, amount] of [["SHORT", type.short], ["FULL", type.full]] as const) {
+      for (const [packageCode, amount] of [["AFTERNOON", type.short], ["EVENING", type.short], ["OVERNIGHT", type.full]] as const) {
         const base = await tx.rateRule.findFirst({ where: { roomTypeId: type.id, package: packageCode, kind: "BASE" } });
         if (!base) {
           await tx.rateRule.create({

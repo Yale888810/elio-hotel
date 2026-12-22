@@ -17,3 +17,10 @@ Dữ liệu mẫu giả định đơn nằm trong data.record hoặc ở gốc, 
 ## Điều kiện trước khi bật thu tiền
 
 Xác minh cách tạo QR theo đơn trên website riêng và đối chiếu báo có do ngân hàng xác nhận với mã giao dịch duy nhất, tài khoản QR, mã booking, tiền VND và hạn giữ chỗ. Kiểm thử sai số tiền, nhầm đơn, quá hạn, thao tác sửa đơn và gửi lặp. Giữ nguyên trạng thái khi thiếu bằng chứng. Chưa cho phép phát PIN theo sự kiện đơn POS.
+
+
+## Kiểm tra cửa hàng ELIO
+
+API xác nhận đúng cửa hàng VND và trả về 0 dòng lịch sử trong lượt kiểm tra tại máy. Trang quản trị hiển thị đối tác Techcombank đang hoạt động. Hộp cấu hình QR đồng thời hiển thị nút ghi đã tạm ngừng thanh toán QR. Cần chủ shop xác nhận ý nghĩa trạng thái đó với Pancake trước khi bật thu tiền. Tab Tích hợp của QR liệt kê email và Telegram. Cần Pancake xác nhận riêng chức năng tạo QR theo đơn qua API và nguồn dữ liệu báo có có thể đối chiếu.
+
+Nếu chưa xác minh được, dùng phương án nhân viên kiểm tra báo có trong tài khoản được cấp quyền rồi ghi nhận trạng thái từ trang quản trị. Bảng QR của cửa hàng không được gắn vào checkout ELIO khi chưa có quy trình đối soát. Khi chọn phương án manual, cần duyệt nội dung hướng dẫn nhận tiền cho khách trước khi mở nhận đặt.

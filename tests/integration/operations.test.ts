@@ -6,10 +6,10 @@ import { holdRoom, guestBooking, type HoldRequest } from "@/modules/booking/hold
 import { DAY, localParts } from "@/modules/booking/time";
 import { testDatabaseUrl } from "../test-database-url";
 import { localInbox, requestRecovery, verifyRecovery } from "@/modules/booking/recovery";
-import { createMaintenance, closeMaintenance, changeBooking, changeStayStatus, verifyGuest,
+import { changeBooking, changeStayStatus, verifyGuest,
   requestCancellation, decideCancellation, recordRefund, moveCleaning } from "@/modules/operations/orders";
 import { simulatePayment } from "@/modules/payments/mock";
-import { extensionQuote, holdExtension, settleExtension } from "@/modules/booking/extensions";
+import { extensionQuote, holdExtension } from "@/modules/booking/extensions";
 import { guestAccess, processAccessJob } from "@/modules/operations/access";
 import { recordDoorCode, revokeDoorCode } from "@/modules/operations/manual-access";
 import { parseSePay, reconcileSePay, verifySePay, type SePayConfig } from "@/modules/payments/sepay";
@@ -28,8 +28,8 @@ const today = new Date();
 const date = (offset: number) => localParts(new Date(+today + offset * DAY)).date;
 const email = "fixture-" + randomUUID() + "@example.test";
 
-function draft(roomId: string, offset: number, time = "09:00", amount = 275_000): HoldRequest {
-  return { roomId, date: date(offset), time, package: "SHORT", expectedAmount: amount,
+function draft(roomId: string, offset: number, time = "14:00", amount = roomId === "room-201" ? 249_000 : 199_000): HoldRequest {
+  return { roomId, date: date(offset), time, package: "AFTERNOON", expectedAmount: amount,
     name: "Synthetic guest", phone: "+8490" + randomInt(1_000_000, 10_000_000), acceptedPolicy: true };
 }
 
@@ -56,7 +56,7 @@ after(async () => {
 });
 
 test("recovery is one-use and a fresh guest session cannot access another reservation", async () => {
-  const order = await create({ ...draft("room-101", 63), recoveryEmail: email });
+  const order = await create({ ...draft("room-101", 13), recoveryEmail: email });
   await requestRecovery(order.id, "wrong@example.test");
   assert.equal(await localInbox(order.id, email), null);
   await requestRecovery(order.id, email);
@@ -74,40 +74,24 @@ test("one remaining voucher cannot be used by concurrent reservations in differe
   await database.voucher.create({ data: {
     branchId: "can-tho", code, amount: 20_000, maxUses: 1, startsAt: new Date(Date.now() - DAY), endsAt: new Date(Date.now() + DAY),
   } });
-  const result = await Promise.allSettled([create({ ...draft("room-102", 64), voucher: code, expectedAmount: 255_000 }),
-    create({ ...draft("room-103", 64), voucher: code, expectedAmount: 255_000 })]);
+  const result = await Promise.allSettled([create({ ...draft("room-201", 14), voucher: code, expectedAmount: 229_000 }),
+    create({ ...draft("room-101", 14), voucher: code, expectedAmount: 179_000 })]);
   assert.equal(result.filter((value) => value.status === "fulfilled").length, 1);
   const blocked = result.find((value) => value.status === "rejected");
   assert.match(String(blocked?.reason), /VOUCHER_UNAVAILABLE/);
 });
 
-test("an extension reserves only the added window, preserves the original on conflict, and merges atomically", async () => {
-  const booking = await simulatePayment(await create(draft("room-103", 65, "06:30")));
-  const quoted = await extensionQuote(database, booking, "SHORT");
-  assert.equal(quoted.amount, 275_000);
-  const occupied = await createMaintenance(owner, booking.roomId, new Date(date(65) + "T13:00:00+07:00"),
-    new Date(date(65) + "T14:00:00+07:00"), "Synthetic maintenance");
-  maintenance.push(occupied.id);
-  await assert.rejects(holdExtension(booking, "SHORT", quoted.amount, booking.version), /ROOM_UNAVAILABLE/);
+test("fixed-slot paid orders cannot be extended into arbitrary hours", async () => {
+  const booking = await simulatePayment(await create(draft("room-101", 15)));
+  await assert.rejects(extensionQuote(database, booking, "SHORT"), /INVALID_STATE/);
+  await assert.rejects(holdExtension(booking, "SHORT", booking.amount, booking.version), /INVALID_STATE/);
   assert.equal(+(await database.booking.findUniqueOrThrow({ where: { id: booking.id } })).endAt, +booking.endAt);
-  await closeMaintenance(owner, occupied.id);
-  const held = await holdExtension(booking, "SHORT", quoted.amount, booking.version);
-  const pending = await database.occupancy.findUniqueOrThrow({ where: { extensionId: held.id } });
-  const previous = await database.occupancy.findUniqueOrThrow({ where: { bookingId: booking.id } });
-  assert.equal(+pending.startAt, +previous.blockedTo);
-  await assert.rejects(create(draft("room-103", 65, "13:00")), /ROOM_UNAVAILABLE/);
-  const at = new Date();
-  const receipt = { provider: "mock" as const, reference: held.id, amount: quoted.amount, at };
-  const result = await Promise.all([1, 2].map(() => database.$transaction((tx) => settleExtension(tx, held, receipt, at))));
-  assert.ok(result.every((entry) => +entry.booking!.endAt === +quoted.endAt));
-  assert.equal(await database.paymentAttempt.count({ where: { bookingId: booking.id } }), 2);
-  assert.equal((await database.occupancy.findUniqueOrThrow({ where: { extensionId: held.id } })).active, false);
 });
 
 test("concurrent staff changes keep a single version and paid cancellation requires a separate refund record", async () => {
-  const booking = await simulatePayment(await create(draft("room-101", 66)));
-  const attempts = await Promise.allSettled(["room-102", "room-103"].map((roomId) =>
-    changeBooking(owner, booking, booking.version, roomId, draft(roomId, 66))));
+  const booking = await simulatePayment(await create(draft("room-101", 16)));
+  const attempts = await Promise.allSettled([16, 17].map((offset) =>
+    changeBooking(owner, booking, booking.version, "room-101", draft("room-101", offset))));
   assert.equal(attempts.filter((item) => item.status === "fulfilled").length, 1);
   const current = await database.booking.findUniqueOrThrow({ where: { id: booking.id } });
   assert.equal(current.version, booking.version + 1);
@@ -121,8 +105,8 @@ test("concurrent staff changes keep a single version and paid cancellation requi
 
 test("SePay authenticates raw bytes and reconciles duplicate, mismatched, and late deposits without resurrecting a room", async () => {
   const config: SePayConfig = { auth: "hmac", secret: randomUUID(), account: "0000000000", subAccount: "TESTVA", bank: "FIXTURE", qrAccount: "0000000001", mode: "test" };
-  const order = await create(draft("room-101", 67));
-  const other = await create(draft("room-102", 67));
+  const order = await create(draft("room-101", 17));
+  const other = await create(draft("room-201", 20));
   const now = new Date();
   const local = localParts(now);
   const second = String(now.getUTCSeconds()).padStart(2, "0");
@@ -142,7 +126,7 @@ test("SePay authenticates raw bytes and reconciles duplicate, mismatched, and la
   const deliveries = await Promise.all([reconcileSePay(config, parsed, now), reconcileSePay(config, parsed, now)]);
   assert.deepEqual(deliveries, ["APPLIED", "APPLIED"]);
   const wrong = { ...parsed, id: String(payload.id + 1), code: other.paymentCode, transferAmount: 1 };
-  const late = { ...parsed, id: String(payload.id + 2), code: other.paymentCode };
+  const late = { ...parsed, id: String(payload.id + 2), code: other.paymentCode, transferAmount: other.amount };
   eventIds.push(wrong.id, late.id);
   assert.equal(await reconcileSePay(config, wrong, now), "PENDING");
   assert.equal(await reconcileSePay(config, late, new Date(+other.holdExpiresAt + 1)), "PENDING");
@@ -154,7 +138,7 @@ test("simulator retries after an offline attempt, protects the PIN window, and r
   process.env.LOCK_PROVIDER = "mock";
   process.env.LOCK_SIM_OFFLINE = "true";
   try {
-    const booking = await simulatePayment(await create(draft("room-102", 68)));
+    const booking = await simulatePayment(await create(draft("room-201", 18)));
     await verifyGuest(owner, booking, booking.version);
     for (let i = 0; i < 60 && await processAccessJob(); i++) { /* bounded drain */ }
     const offline = await database.outboxJob.findFirst({ where: { bookingId: booking.id, lastError: "SIMULATOR_OFFLINE" } });
@@ -180,8 +164,8 @@ test("simulator retries after an offline attempt, protects the PIN window, and r
 });
 
 test("manual PIN needs confirmation, cannot be reused, and can be replaced and revoked with audit", async () => {
-  const first = await simulatePayment(await create(draft("room-101", 73)));
-  const second = await simulatePayment(await create(draft("room-102", 73)));
+  const first = await simulatePayment(await create(draft("room-101", 19)));
+  const second = await simulatePayment(await create(draft("room-201", 19)));
   const pin = String(randomInt(1_000_000, 9_999_999));
   const replacement = String(Number(pin) + 1);
   const options = { version: first.version, pin, start: first.startAt, end: first.endAt, confirmed: true, oldRemoved: false };

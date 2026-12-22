@@ -32,13 +32,11 @@ const rateInput = z.object({ kind: z.literal("rate"), roomTypeId: z.string().max
   rule: z.enum(["BASE", "WEEKEND", "DATE"]), date: date.optional(), amount: money });
 export const ratePreviewInput = z.object({ change: rateInput, previewDate: date });
 const fields = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("hotel"), buffer: z.number().int().min(0).max(180), horizon: z.number().int().min(1).max(180),
+  z.object({ kind: z.literal("hotel"), buffer: z.number().int().min(0).max(180), horizon: z.number().int().min(1).max(30),
     phone: z.string().max(32).regex(/^[+\d ()-]*$/), email: z.union([z.literal(""), z.email().max(254)]), policyVi: z.string().max(4000), policyEn: z.string().max(4000) }),
   z.object({ kind: z.literal("contact"), phone: contactPhone,
     email: z.union([z.literal(""), z.email().max(254)]), address: z.string().trim().max(240),
     facebook: contactLink("facebook"), messenger: contactLink("messenger"), zalo: contactLink("zalo"), maps: contactLink("maps") }),
-  z.object({ kind: z.literal("package"), package: packageCode, duration: z.number().int().min(30).max(1440),
-    interval: z.number().int().min(15).max(120), first: z.number().int().min(0).max(1439), last: z.number().int().min(0).max(1439) }),
   rateInput,
   z.object({ kind: z.literal("surcharge"), date, amount: z.number().int().min(0).max(100_000_000) }),
   z.object({ kind: z.literal("room"), roomId: z.string().max(64), code: z.string().trim().min(1).max(12), enabled: z.boolean() }),
@@ -125,11 +123,6 @@ export async function updateConfig(actor: Actor, value: z.infer<typeof configInp
         contactPhone: change.phone || null, contactEmail: change.email || null, contactAddress: change.address || null,
         contactFacebook: change.facebook || null, contactMessenger: change.messenger || null,
         contactZalo: change.zalo || null, contactMaps: change.maps || null,
-      } });
-    } else if (change.kind === "package") {
-      if (change.last < change.first) throw new Problem("INVALID_START", 422);
-      await tx.stayPackage.update({ where: { branchId_code: { branchId: BRANCH_ID, code: change.package } }, data: {
-        durationMinutes: change.duration, stepMinutes: change.interval, firstStartMinute: change.first, lastStartMinute: change.last,
       } });
     } else if (change.kind === "rate") {
       await requireType(tx, change.roomTypeId);

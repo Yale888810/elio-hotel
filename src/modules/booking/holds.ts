@@ -116,7 +116,7 @@ export async function holdRoom(input: HoldRequest, key: string, staff?: { id: st
 export function bookingSummary(booking: Booking, now = new Date()) {
   const status = booking.status === "HELD" && booking.holdExpiresAt <= now ? "EXPIRED" : booking.status;
   return {
-    id: booking.id, amount: booking.amount, currency: booking.currency, status,
+    id: booking.id, amount: booking.amount, currency: booking.currency, package: booking.package, status,
     baseAmount: booking.baseAmount ?? booking.amount, surcharge: booking.surchargeAmount, discount: booking.discountAmount,
     version: booking.version, stayStatus: booking.stayStatus,
     startAt: booking.startAt.toISOString(), endAt: booking.endAt.toISOString(),

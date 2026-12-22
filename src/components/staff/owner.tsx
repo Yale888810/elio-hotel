@@ -1,5 +1,6 @@
 "use client";
 
+import { BOOKING_SLOTS, bookingSlot } from "@/modules/catalog/settings";
 import { useState } from "react";
 import { errorMessage } from "@/lib/locale";
 import type { ownerConfig, previewRate } from "@/modules/operations/config";
@@ -38,7 +39,7 @@ function RateEditor({ types, date, save }: { types: Settings["branch"]["roomType
 
   return <StaffForm label="Lưu mức giá" send={async (form) => { await save(change(form)); setPreview(undefined); setIssue(""); }}>
     <label>Hạng phòng<select name="type">{types.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-    <label>Gói<select name="package"><option value="SHORT">Gói ngắn</option><option value="FULL">Gói dài</option></select></label>
+    <label>Gói<select name="package">{BOOKING_SLOTS.map((slot) => <option key={slot.code} value={slot.code}>{slot.vi}</option>)}</select></label>
     <label>Quy tắc<select name="rule" value={rule} onChange={(event) => { setRule(event.target.value); setPreview(undefined); }}>
       <option value="DATE">Ngày cụ thể</option><option value="BASE">Giá thường</option><option value="WEEKEND">Cuối tuần</option>
     </select></label>
@@ -82,7 +83,7 @@ export function OwnerConsole({ initial, date }: { initial: Settings; date: strin
         <StaffForm send={(f) => save({ kind: "hotel", buffer: Number(field(f, "buffer")), horizon: Number(field(f, "horizon")),
           phone: branch.contactPhone ?? "", email: branch.contactEmail ?? "", policyVi: field(f, "vi"), policyEn: field(f, "en") })}>
           <label>Đệm dọn (phút)<input name="buffer" type="number" min="0" max="180" defaultValue={branch.cleaningBufferMinutes} required /></label>
-          <label>Ngày đặt trước tối đa<input name="horizon" type="number" min="1" max="180" defaultValue={branch.horizonDays} required /></label>
+          <label>Ngày đặt trước tối đa<input name="horizon" type="number" min="1" max="30" defaultValue={Math.min(30, branch.horizonDays)} required /></label>
           <label>Chính sách VI<textarea name="vi" defaultValue={branch.policyVi ?? ""} maxLength={4000} /></label>
           <label>Chính sách EN<textarea name="en" defaultValue={branch.policyEn ?? ""} maxLength={4000} /></label>
         </StaffForm>
@@ -101,17 +102,8 @@ export function OwnerConsole({ initial, date }: { initial: Settings; date: strin
         </StaffForm>
       </details>
       <details><summary>Gói, giá và phụ thu</summary>
-        {branch.packages.map((item) => <details key={item.code}><summary>{item.code === "SHORT" ? "Gói ngắn" : "Gói dài"} · {item.durationMinutes} phút</summary>
-          <StaffForm send={(f) => save({ kind: "package", package: item.code, duration: Number(field(f, "duration")),
-            interval: Number(field(f, "interval")), first: Number(field(f, "first")), last: Number(field(f, "last")) })}>
-            <label>Thời lượng (phút)<input name="duration" type="number" defaultValue={item.durationMinutes} required /></label>
-            <label>Bước giờ (phút)<input name="interval" type="number" defaultValue={item.stepMinutes} required /></label>
-            <label>Phút bắt đầu từ 00:00<input name="first" type="number" defaultValue={item.firstStartMinute} required /></label>
-            <label>Phút bắt đầu muộn nhất<input name="last" type="number" defaultValue={item.lastStartMinute} required /></label>
-          </StaffForm>
-        </details>)}
         <ul className="staff-list">{branch.roomTypes.flatMap((item) => item.rates.map((rate) =>
-          <li key={rate.id}>{item.name} · {rate.package === "SHORT" ? "Gói ngắn" : "Gói dài"} · {rate.kind === "DATE" ? String(rate.date).slice(0, 10) : rate.kind === "BASE" ? "Thường" : "Cuối tuần"} · {money(rate.amount, "vi")}</li>))}</ul>
+          <li key={rate.id}>{item.name} · {bookingSlot(rate.package)?.vi ?? (rate.package === "SHORT" ? "Gói ngắn cũ" : "Gói dài cũ")} · {rate.kind === "DATE" ? String(rate.date).slice(0, 10) : rate.kind === "BASE" ? "Thường" : "Cuối tuần"} · {money(rate.amount, "vi")}</li>))}</ul>
         <RateEditor types={branch.roomTypes} date={date} save={save} />
         {data.surcharge.map((item) => <p key={String(item.date)}>{String(item.date).slice(0, 10)} · {money(item.amount, "vi")}</p>)}
         <StaffForm label="Lưu phụ thu" send={(f) => save({ kind: "surcharge", date: field(f, "date"), amount: Number(field(f, "amount")) })}>
@@ -161,7 +153,7 @@ export function OwnerConsole({ initial, date }: { initial: Settings; date: strin
           <label>Số lượt tối đa<input name="maximum" type="number" min="1" required /></label>
           <label>Ngày đầu<input type="date" name="starts" required /></label>
           <label>Ngày cuối<input type="date" name="ends" required /></label>
-          <label>Gói<select name="package"><option value="">Tất cả</option><option value="SHORT">Gói ngắn</option><option value="FULL">Gói dài</option></select></label>
+          <label>Gói<select name="package"><option value="">Tất cả</option>{BOOKING_SLOTS.map((slot) => <option key={slot.code} value={slot.code}>{slot.vi}</option>)}</select></label>
           <label>Hạng<select name="roomTypeId"><option value="">Tất cả</option>{branch.roomTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           <label className="check-row"><input type="checkbox" name="enabled" defaultChecked /> Bật voucher</label>
         </StaffForm>
