@@ -4,20 +4,23 @@ import { db } from "@/lib/db";
 import { Problem } from "@/lib/problem";
 import { PACKAGES, BRANCH_ID } from "@/modules/catalog/settings";
 import { DAY, localStart } from "@/modules/booking/time";
-import { dateKey } from "@/modules/booking/prices";
+import { dateKey, surchargeFor } from "@/modules/booking/prices";
+import { rateFor } from "@/modules/pricing/pricing";
 import { audit } from "./audit";
 import { requireRole, type Actor } from "./orders";
 
 const date = z.iso.date();
 const packageCode = z.enum(PACKAGES);
 const money = z.number().int().positive().max(100_000_000);
+const rateInput = z.object({ kind: z.literal("rate"), roomTypeId: z.string().max(64), package: packageCode,
+  rule: z.enum(["BASE", "WEEKEND", "DATE"]), date: date.optional(), amount: money });
+export const ratePreviewInput = z.object({ change: rateInput, previewDate: date });
 const fields = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("hotel"), buffer: z.number().int().min(0).max(180), horizon: z.number().int().min(1).max(180),
     phone: z.string().max(32).regex(/^[+\d ()-]*$/), email: z.union([z.literal(""), z.email().max(254)]), policyVi: z.string().max(4000), policyEn: z.string().max(4000) }),
   z.object({ kind: z.literal("package"), package: packageCode, duration: z.number().int().min(30).max(1440),
     interval: z.number().int().min(15).max(120), first: z.number().int().min(0).max(1439), last: z.number().int().min(0).max(1439) }),
-  z.object({ kind: z.literal("rate"), roomTypeId: z.string().max(64), package: packageCode, rule: z.enum(["BASE", "WEEKEND", "DATE"]),
-    date: date.optional(), amount: money }),
+  rateInput,
   z.object({ kind: z.literal("surcharge"), date, amount: z.number().int().min(0).max(100_000_000) }),
   z.object({ kind: z.literal("room"), roomId: z.string().max(64), code: z.string().trim().min(1).max(12), enabled: z.boolean() }),
   z.object({ kind: z.literal("type"), roomTypeId: z.string().max(64), name: z.string().trim().min(2).max(80),
@@ -27,6 +30,34 @@ const fields = z.discriminatedUnion("kind", [
     roomTypeId: z.string().max(64).optional(), enabled: z.boolean() }),
 ]);
 export const configInput = z.object({ revision: z.number().int().positive(), change: fields });
+
+function rateCriteria(change: z.infer<typeof rateInput>) {
+  if ((change.rule === "DATE") !== Boolean(change.date)) throw new Problem("INVALID_INPUT", 422);
+  return { roomTypeId: change.roomTypeId, package: change.package, kind: change.rule, date: change.date ? dateKey(change.date) : null };
+}
+
+export async function previewRate(actor: Actor, { change, previewDate }: z.infer<typeof ratePreviewInput>) {
+  requireRole(actor, ["OWNER"]);
+  const criteria = rateCriteria(change);
+  const client = db();
+  const arrival = localStart(previewDate, "00:00");
+  const now = new Date();
+  const [type, surcharge, reserved] = await Promise.all([
+    client.roomType.findFirst({ where: { id: criteria.roomTypeId, branchId: BRANCH_ID },
+      select: { rates: { where: { package: criteria.package } } } }),
+    surchargeFor(client, previewDate),
+    client.booking.count({ where: { branchId: BRANCH_ID, room: { roomTypeId: criteria.roomTypeId }, package: criteria.package,
+      startAt: { gte: arrival, lt: new Date(+arrival + DAY) },
+      OR: [{ status: "PAID" }, { status: "HELD", holdExpiresAt: { gt: now } }] } }),
+  ]);
+  if (!type) throw new Problem("NOT_FOUND", 404);
+  const proposed = { ...criteria, amount: change.amount };
+  const remaining = type.rates.filter((rate) => rate.kind !== criteria.kind || rate.date?.valueOf() !== criteria.date?.valueOf());
+  const current = rateFor(type.rates, criteria.package, previewDate);
+  const next = rateFor([...remaining, proposed], criteria.package, previewDate);
+  return { date: previewDate, current: current ? current.amount + surcharge : null,
+    next: next ? next.amount + surcharge : null, applies: next === proposed, reserved };
+}
 
 export async function ownerConfig(actor: Actor) {
   requireRole(actor, ["OWNER"]);
@@ -77,8 +108,7 @@ export async function updateConfig(actor: Actor, value: z.infer<typeof configInp
       } });
     } else if (change.kind === "rate") {
       await requireType(tx, change.roomTypeId);
-      if ((change.rule === "DATE") !== Boolean(change.date)) throw new Problem("INVALID_INPUT", 422);
-      const criteria = { roomTypeId: change.roomTypeId, package: change.package, kind: change.rule, date: change.date ? dateKey(change.date) : null };
+      const criteria = rateCriteria(change);
       const rate = await tx.rateRule.findFirst({ where: criteria });
       if (rate) await tx.rateRule.update({ where: { id: rate.id }, data: { amount: change.amount } });
       else await tx.rateRule.create({ data: { ...criteria, id: crypto.randomUUID(), amount: change.amount } });

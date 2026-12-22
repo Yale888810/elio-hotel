@@ -1,12 +1,60 @@
 "use client";
 
 import { useState } from "react";
-import type { ownerConfig } from "@/modules/operations/config";
+import { errorMessage } from "@/lib/locale";
+import type { ownerConfig, previewRate } from "@/modules/operations/config";
 import type { report } from "@/modules/operations/report";
 import { money } from "@/modules/pricing/pricing";
 import { field, RoomPicker, StaffForm, staffRequest } from "./forms";
 
 type Settings = Awaited<ReturnType<typeof ownerConfig>>;
+
+function RateEditor({ types, date, save }: { types: Settings["branch"]["roomTypes"]; date: string; save: (change: object) => Promise<void> }) {
+  const [preview, setPreview] = useState<Awaited<ReturnType<typeof previewRate>>>();
+  const [issue, setIssue] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [rule, setRule] = useState("DATE");
+  function change(form: FormData) {
+    return { kind: "rate", roomTypeId: field(form, "type"), package: field(form, "package"),
+      rule: field(form, "rule"), date: field(form, "date") || undefined, amount: Number(field(form, "amount")) };
+  }
+
+  async function quote(form: HTMLFormElement) {
+    if (!form.reportValidity() || loading) return;
+    const data = new FormData(form);
+    setLoading(true);
+    setPreview(undefined);
+    setIssue("");
+    try {
+      const proposed = change(data);
+      const previewDate = proposed.rule === "DATE" ? proposed.date : field(data, "previewDate");
+      setPreview(await staffRequest("/api/staff/config", { change: proposed, previewDate }));
+    } catch (error) {
+      setIssue(errorMessage("vi", error instanceof Error ? error.message : ""));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return <StaffForm label="Lưu mức giá" send={async (form) => { await save(change(form)); setPreview(undefined); setIssue(""); }}>
+    <label>Hạng phòng<select name="type">{types.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    <label>Gói<select name="package"><option value="SHORT">Gói ngắn</option><option value="FULL">Gói dài</option></select></label>
+    <label>Quy tắc<select name="rule" value={rule} onChange={(event) => { setRule(event.target.value); setPreview(undefined); }}>
+      <option value="DATE">Ngày cụ thể</option><option value="BASE">Giá thường</option><option value="WEEKEND">Cuối tuần</option>
+    </select></label>
+    {rule === "DATE" ? <label key="rate-date">Ngày áp dụng<input name="date" type="date" required /></label>
+      : <label key="preview-date">Ngày xem trước<input name="previewDate" type="date" defaultValue={date} required /></label>}
+    <label>Giá mới (đ)<input name="amount" type="number" min="1" required /></label>
+    <button type="button" className="text-link" disabled={loading}
+      onClick={(event) => { if (event.currentTarget.form) void quote(event.currentTarget.form); }}>{loading ? "Đang tính…" : "Xem giá trước khi lưu"}</button>
+    {preview && <output className="notice" role="status">
+      {preview.date.split("-").reverse().join("/")} · {preview.current === null ? "Chưa có giá" : money(preview.current, "vi")} → {preview.next === null ? "Chưa có giá" : money(preview.next, "vi")} (gồm phụ thu).
+      {!preview.applies && " Ngày này dùng quy tắc khác."}
+      {preview.reserved > 0 && " " + preview.reserved + " đơn đã giữ giá trong ngày."}
+    </output>}
+    {issue && <p className="notice" role="alert">{issue}</p>}
+  </StaffForm>;
+}
 
 export function OwnerConsole({ initial, date }: { initial: Settings; date: string }) {
   const [data, setData] = useState(initial);
@@ -53,14 +101,7 @@ export function OwnerConsole({ initial, date }: { initial: Settings; date: strin
         </details>)}
         <ul className="staff-list">{branch.roomTypes.flatMap((item) => item.rates.map((rate) =>
           <li key={rate.id}>{item.name} · {rate.package === "SHORT" ? "Gói ngắn" : "Gói dài"} · {rate.kind === "DATE" ? String(rate.date).slice(0, 10) : rate.kind === "BASE" ? "Thường" : "Cuối tuần"} · {money(rate.amount, "vi")}</li>))}</ul>
-        <StaffForm label="Lưu mức giá" send={(f) => save({ kind: "rate", roomTypeId: field(f, "type"), package: field(f, "package"),
-          rule: field(f, "rule"), date: field(f, "date") || undefined, amount: Number(field(f, "amount")) })}>
-          <label>Hạng phòng<select name="type">{branch.roomTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <label>Gói<select name="package"><option value="SHORT">Gói ngắn</option><option value="FULL">Gói dài</option></select></label>
-          <label>Quy tắc<select name="rule"><option value="DATE">Ngày cụ thể</option><option value="BASE">Giá thường</option><option value="WEEKEND">Cuối tuần</option></select></label>
-          <label>Ngày (chỉ cho giá ngày cụ thể)<input name="date" type="date" /></label>
-          <label>Giá mới (đ)<input name="amount" type="number" min="1" required /></label>
-        </StaffForm>
+        <RateEditor types={branch.roomTypes} date={date} save={save} />
         {data.surcharge.map((item) => <p key={String(item.date)}>{String(item.date).slice(0, 10)} · {money(item.amount, "vi")}</p>)}
         <StaffForm label="Lưu phụ thu" send={(f) => save({ kind: "surcharge", date: field(f, "date"), amount: Number(field(f, "amount")) })}>
           <label>Ngày phụ thu<input name="date" type="date" required /></label>
@@ -134,7 +175,7 @@ export function OwnerConsole({ initial, date }: { initial: Settings; date: strin
         {summary && <dl className="staff-list">
           <dt>Đã thu</dt><dd>{money(summary.collected, "vi")}</dd><dt>Đã hoàn</dt><dd>{money(summary.refunded, "vi")}</dd>
           <dt>Thực thu</dt><dd>{money(summary.net, "vi")}</dd><dt>Đơn đang chờ</dt><dd>{summary.holds}</dd>
-          <dt>Công suất bán</dt><dd>{summary.occupancy === null ? "—" : summary.occupancy + "%"}</dd><dt>Thu mô phỏng</dt><dd>{money(summary.mockCollected, "vi")}</dd>
+          <dt>Công suất bán</dt><dd>{summary.occupancy === null ? "—" : summary.occupancy + "%"}</dd><dt>Thu thử nghiệm</dt><dd>{money(summary.mockCollected, "vi")}</dd>
         </dl>}
         <button type="button" className="text-link" onClick={() => void reload()}>Làm mới đối soát</button>
         {data.review.length ? <ul className="staff-list">{data.review.map((event) => <li key={event.id}>

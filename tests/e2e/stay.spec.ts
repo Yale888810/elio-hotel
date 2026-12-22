@@ -293,6 +293,18 @@ test("owner books by phone, uploads a real fixture image and housekeeping stays 
     const retrieved = await browserContext.request.get("/api/room-images/" + imageId);
     expect(retrieved.headers()["content-type"]).toBe("image/webp");
 
+    const pricing = page.locator("details").filter({ has: page.locator("summary").getByText("Gói, giá và phụ thu", { exact: true }) });
+    await pricing.locator(":scope > summary").click();
+    const editor = pricing.locator("form").filter({ has: page.getByRole("button", { name: "Lưu mức giá", exact: true }) });
+    await editor.getByRole("combobox", { name: "Hạng phòng", exact: true }).selectOption("serein");
+    await editor.getByLabel("Ngày áp dụng").fill(day);
+    await editor.getByLabel("Giá mới (đ)").fill("300000");
+    await editor.getByRole("button", { name: "Xem giá trước khi lưu" }).click();
+    await expect(editor.locator("output")).toContainText(/275\.000.*300\.000/);
+    await expect(editor.locator("output")).toContainText("1 đơn đã giữ giá trong ngày");
+    expect(await database.rateRule.count({ where: { kind: "DATE", date: new Date(day + "T00:00:00Z") } })).toBe(0);
+    await pricing.locator(":scope > summary").click();
+
     const other = await browserContext.newPage();
     await other.goto("/admin");
     await other.getByLabel("Tên đăng nhập").fill(cleaner);
@@ -308,6 +320,8 @@ test("owner books by phone, uploads a real fixture image and housekeeping stays 
       data: { action: "verify", id: saved.id, version: saved.version },
     })).status()).toBe(403);
     await page.setViewportSize({ width: 390, height: 844 });
+    await panel.locator("summary").click();
+    await page.locator(".timeline-event").first().scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath("timeline-mobile-fixture.png"), fullPage: true });
   } finally {
     await browserContext.close();
