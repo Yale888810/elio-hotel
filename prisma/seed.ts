@@ -2,9 +2,13 @@ import { db } from "@/lib/db";
 import { BOOKING_SLOTS, BRANCH_ID } from "@/modules/catalog/settings";
 
 async function seed() {
-  if (process.env.APP_MODE !== "local" || process.env.NODE_ENV === "production") throw new Error("Seed is local only");
+  const local = process.env.APP_MODE === "local" && process.env.NODE_ENV !== "production";
+  const deployment = process.argv.includes("--bootstrap-deployment") && process.env.NODE_ENV === "production"
+    && ["staging", "production"].includes(process.env.APP_MODE ?? "") && process.env.BOOKING_OPEN === "false";
+  if (!local && !deployment) throw new Error("Bootstrap requires explicit deployment mode with booking closed");
   const client = db();
   await client.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext('elio-catalog-bootstrap'))`;
     await tx.branch.upsert({
       where: { id: BRANCH_ID }, update: {},
       create: { id: BRANCH_ID, name: "Elio Hotel · Cần Thơ", cleaningBufferMinutes: 30 },
@@ -41,7 +45,7 @@ async function seed() {
       }
     }
   });
-  console.log("Elio Hotel dev catalog ready");
+  console.log("Elio Hotel catalog ready");
 }
 
 seed().catch((error: unknown) => {

@@ -1,3 +1,4 @@
+import { queueAccessMail } from "@/modules/mail/jobs";
 import { randomInt } from "node:crypto";
 import { db } from "@/lib/db";
 import { localPreview, publicUrl } from "@/lib/env";
@@ -12,7 +13,7 @@ export async function processAccessJob(now = new Date()) {
   const job = await db().$transaction(async (tx) => {
     const [row] = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM outbox_jobs
-      WHERE "doneAt" IS NULL AND "dueAt" <= ${now} AND (lease IS NULL OR lease <= ${now})
+      WHERE kind = 'ACCESS' AND "doneAt" IS NULL AND "dueAt" <= ${now} AND (lease IS NULL OR lease <= ${now})
       ORDER BY "dueAt", id LIMIT 1 FOR UPDATE SKIP LOCKED
     `;
     if (!row) return null;
@@ -41,6 +42,7 @@ export async function processAccessJob(now = new Date()) {
       if (!protectedPin) throw new Error("SIMULATOR_CODE_UNAVAILABLE");
       const grant = { provider: "mock", roomId: booking.roomId, status: "ACTIVE" as const, secret: protectedPin, startsAt: booking.startAt, endsAt: booking.endAt };
       await tx.accessGrant.upsert({ where: { bookingId: booking.id }, update: grant, create: { ...grant, bookingId: booking.id } });
+      await queueAccessMail(tx, booking.id);
     });
   } catch (error) {
     const lastError = error instanceof Error && error.message === "SIMULATOR_OFFLINE" ? "SIMULATOR_OFFLINE" : "WORKER_ERROR";

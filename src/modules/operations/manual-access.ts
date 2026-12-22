@@ -4,6 +4,7 @@ import { localPreview, publicUrl } from "@/lib/env";
 import { Problem } from "@/lib/problem";
 import { seal } from "@/lib/sealed";
 import { lockRoom } from "@/modules/booking/holds";
+import { queueAccessMail } from "@/modules/mail/jobs";
 import { audit } from "./audit";
 import { reserveDoorCode } from "./door-codes";
 import { currentBooking, requireRole, type Actor } from "./orders";
@@ -41,6 +42,7 @@ export async function recordDoorCode(actor: Actor, target: Booking, settings: {
       secret: seal(booking.id, settings.pin), startsAt: settings.start, endsAt: settings.end };
     await tx.accessGrant.upsert({ where: { bookingId: booking.id }, create: { ...record, bookingId: booking.id }, update: record });
     await tx.booking.update({ where: { id: booking.id }, data: { version: { increment: 1 } } });
+    await queueAccessMail(tx, booking.id);
     await audit(tx, previous ? "access.manual_replaced" : "access.manual_recorded", booking.id, actor.id,
       { provider, roomId: booking.roomId, startsAt: settings.start.toISOString(), endsAt: settings.end.toISOString() });
   });

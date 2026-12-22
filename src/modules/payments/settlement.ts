@@ -1,4 +1,5 @@
 import type { Booking, Prisma } from "@/generated/prisma/client";
+import { queueBookingMail } from "@/modules/mail/jobs";
 import { Problem } from "@/lib/problem";
 import { audit, queueAccess } from "@/modules/operations/audit";
 import { expireRoom, lockRoom } from "@/modules/booking/holds";
@@ -35,6 +36,7 @@ export async function settleBooking(tx: Prisma.TransactionClient, target: Bookin
   const paid = await tx.booking.update({ where: { id: target.id }, data: { status: "PAID", version: { increment: 1 } } });
   await audit(tx, "payment.applied", paid.id, receipt.actorId, { provider: receipt.provider, amount: receipt.amount, reason: receipt.reason ?? null });
   await queueAccess(tx, paid.id, paid.version);
+  await queueBookingMail(tx, paid, "MAIL_PAID");
   return { booking: paid };
 }
 

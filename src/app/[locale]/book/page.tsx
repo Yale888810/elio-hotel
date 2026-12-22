@@ -6,6 +6,7 @@ import { searchStay } from "@/modules/booking/search";
 import { stayQuery } from "@/modules/booking/stay-selection";
 import { bookingOption } from "@/modules/catalog/settings";
 import { hotelPackages } from "@/modules/catalog/catalog";
+import { localPreview } from "@/lib/env";
 
 export default async function Book({ params, searchParams }: {
   params: Promise<{ locale: string }>; searchParams: Promise<Query>;
@@ -25,7 +26,7 @@ export default async function Book({ params, searchParams }: {
   return <div className="content page-space">
     <Link className="text-link" href={back}>← {slot && slot.slots.length > 1 ? t("Quay về lịch đặt phòng", "Back to booking calendar") : t("Quay về danh sách phòng", "Back to rooms")}</Link>
     <div className="page-heading"><p className="eyebrow eyebrow-line">{t("Bước 1 · Kiểm tra thông tin", "Step 1 · Review details")}</p><h1>{t("Xác nhận lựa chọn", "Review your stay")}</h1></div>
-    {input.success ? <BookStay locale={locale} initial={initial} configs={reviewConfigs} roomId={input.data.roomId} />
+    {input.success ? <BookStay locale={locale} initial={initial} configs={reviewConfigs} roomId={input.data.roomId} preview={localPreview()} />
       : <p className="notice" role="alert">{errorMessage(locale, "INVALID_INPUT")}</p>}
   </div>;
 }

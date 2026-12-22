@@ -1,5 +1,12 @@
 # Trạng thái ELIO HOTEL
 
+## Chuẩn bị mở website và vận hành admin
+
+- Owner có lối tắt vào lịch, mã nhận phòng, voucher và đối soát. Dashboard hiển thị hàng đợi email và số thư đang chờ thử lại.
+- Worker ghi email khi giữ phòng, khi xác nhận thanh toán và khi quyền xem PIN có hiệu lực. Email dẫn về trang đơn đã xác thực. Ba mốc đã được kiểm tra bằng PostgreSQL test và bản `.eml` cục bộ. Khách đặt online trên bản public cần điền email.
+- Cấu hình Compose có SMTP và khởi tạo catalog hai phòng trên VPS mới khi nhận đặt còn đóng. Đã kiểm tra cấu hình, build và smoke test bản production trên Windows. Chưa có VPS để triển khai qua VinaHost.
+- Pancake đã qua kịch bản QR theo đơn và báo có mô phỏng. Bản thật chờ dữ liệu QR động và nguồn báo có được Pancake xác nhận cho website ngoài Webcake. [Nghiệm thu và triển khai](deploy/RUNBOOK.md)
+
 ## QR và đối soát Pancake trên localhost
 
 - Checkout thử tạo QR riêng theo mã đơn và số tiền, nhận báo có mô phỏng rồi tự cập nhật. Preview chạy ở cổng 3106 với database riêng.

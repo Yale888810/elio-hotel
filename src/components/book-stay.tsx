@@ -10,7 +10,7 @@ import { bookingOption, type StayConfig } from "@/modules/catalog/settings";
 import type { InitialSearch } from "@/modules/booking/search";
 import { timeLabel } from "@/modules/booking/time";
 
-export function BookStay({ locale, configs, initial, roomId }: { locale: Locale; configs: StayConfig[]; initial: InitialSearch; roomId: string }) {
+export function BookStay({ locale, configs, initial, roomId, preview }: { locale: Locale; configs: StayConfig[]; initial: InitialSearch; roomId: string; preview: boolean }) {
   const live = useLiveStay(initial, configs);
   const initialRoom = initial.result?.rooms.find((room) => room.id === roomId);
   const [selected, setSelected] = useState(roomId);
@@ -94,7 +94,7 @@ export function BookStay({ locale, configs, initial, roomId }: { locale: Locale;
           {voucherError && <p role="alert">{voucherError}</p>}
         </div>}
       </div>
-      <HoldForm locale={locale} intent={{ ...live.stay, roomId: selected }} amount={applied?.amount ?? room?.amount ?? 0} voucher={applied?.code}
+      <HoldForm locale={locale} preview={preview} intent={{ ...live.stay, roomId: selected }} amount={applied?.amount ?? room?.amount ?? 0} voucher={applied?.code}
         disabled={!live.ready || !room?.available || needsPriceAcceptance || voucherBusy}
         onConflict={() => { setDiscount(undefined); live.retry(); }} />
     </div>

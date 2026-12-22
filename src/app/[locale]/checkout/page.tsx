@@ -29,7 +29,8 @@ export default async function Checkout({ params, searchParams }: {
     {booking ? <CheckoutPanel locale={locale} initial={await guestView(booking)} /> : <>
       <div className="page-heading"><p className="eyebrow eyebrow-line">ELIO HOTEL</p><h1>{t("Tra cứu đặt phòng", "Find your booking")}</h1></div>
       <p role="alert" className="notice">{t("Không tìm thấy lượt giữ trong phiên này. Hãy mở lại trên trình duyệt đã tạo lượt giữ.", "This hold is unavailable in this session. Reopen it in the browser used to place the hold.")}</p>
-      <Link href={"/" + locale + "/rooms"} className="text-link">{t("Tìm phòng trống", "Find available rooms")}</Link>
+      <p><Link href={"/" + locale + "/account"} className="text-link">{t("Mở tài khoản để xem đơn đã lưu", "Open your account to find a saved booking")}</Link></p>
+      <p><Link href={"/" + locale + "/lookup"} className="text-link">{t("Khôi phục quyền xem đơn", "Recover booking access")}</Link></p>
     </>}
     {booking && !booking.customerId && <div className="account-booking-save">
       {customer ? <form action={saveGuestBooking}>

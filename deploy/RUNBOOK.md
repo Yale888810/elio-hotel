@@ -15,6 +15,8 @@ docker compose --env-file /secure/elio-staging.env -f compose.production.yaml co
 docker compose --env-file /secure/elio-staging.env -f compose.production.yaml build
 docker compose --env-file /secure/elio-staging.env -f compose.production.yaml up -d db
 docker compose --env-file /secure/elio-staging.env -f compose.production.yaml run --rm migrate
+# Khởi tạo catalog hai phòng trên database mới khi nhận đặt còn đóng.
+docker compose --env-file /secure/elio-staging.env -f compose.production.yaml run --rm migrate node --import tsx prisma/seed.ts --bootstrap-deployment
 docker compose --env-file /secure/elio-staging.env -f compose.production.yaml up -d web worker caddy
 docker compose --env-file /secure/elio-staging.env -f compose.production.yaml ps
 ```
@@ -26,8 +28,12 @@ docker compose --env-file /secure/elio-staging.env -f compose.production.yaml ps
 - Giữ website đóng nhận đặt cho tới khi owner kiểm tra giá, quy trình hoàn, ảnh, số liên hệ, thông tin khách, MFA và tối thiểu một lần thử từ mạng ngoài được cấp quyền. Điền chính sách VI và EN trong quản trị. Chỉ bật BOOKING_OPEN sau khi owner ra quyết định mở bán. Khi tắt bán, nhân viên vẫn có thể xử lý đơn đã có.
 - Tạo chủ bằng tập lệnh staff:create-owner. Dùng ELIO_TOTP_SECRET trong môi trường cục bộ an toàn để nạp seed Base32 đã lưu trong ứng dụng xác thực, chạy staff:set-mfa qua container có cấu hình database đúng. Lệnh ghi seed ở dạng mã hóa và đóng các phiên cũ. Không đưa mật khẩu, seed, OTP hoặc token vào đối số dòng lệnh, log lưu trữ hoặc báo cáo.
 - Xem /api/health và trạng thái healthy của worker. Cấu hình báo động ngoài VPS khi health thất bại, worker không cập nhật, dung lượng DB/ảnh sắp đầy, webhook trả lỗi tăng hoặc hàng đối soát còn tồn. Chủ vào Đối soát và báo cáo để xem lý do từng khoản cần kiểm tra. Không đẩy body webhook hay URL cá nhân vào hệ thống log bên thứ ba.
+- Cấu hình SMTP với địa chỉ gửi đã được xác thực và cổng TLS 465 hoặc STARTTLS 587. Kiểm tra bằng `docker compose --env-file /secure/elio.env -f compose.production.yaml exec worker node --import tsx scripts/mail-check.ts`. Sau đó nghiệm thu hộp thư từ một booking được duyệt và kiểm tra liên kết dẫn về domain HTTPS. Xem số thư đang chờ và số thư đang thử lại tại dashboard owner.
+- Trên VPS mới khởi tạo PostgreSQL trống. Catalog khởi tạo từ mã nguồn khi nhận đặt còn đóng. Lệnh giữ cấu hình giá và phòng đã tồn tại. Xác nhận giá, ảnh, thông tin liên hệ và quy định với owner trước khi mở nhận khách.
 
 ## Thanh toán và nhận phòng
+
+**Pancake.** Trang thử tạo QR riêng và nhận báo có mô phỏng trên PostgreSQL test. Website công khai có thể chạy với chế độ nhận đặt tắt trước. Tự đối soát Techcombank chờ hợp đồng QR động và mẫu báo có dành cho website ELIO. Nếu khách sạn chọn nhận chuyển khoản do nhân viên đối soát, bật thủ công sau khi duyệt quy trình và nhập giao dịch chỉ khi nhân viên đã kiểm tra tiền thực nhận. [Điểm nghiệm thu Pancake](../docs/PANCAKE.md)
 
 **SePay.** Giữ PAYMENT_PROVIDER=disabled hoặc dùng manual theo quy trình đã duyệt. Để bật SePay, đối chiếu tài khoản webhook chính, định danh subAccount nếu dùng VA, tài khoản thực sự in trên QR, mã ngân hàng trên host QR và cấu hình trích mã ELIO/ELIX. Adapter chấp nhận JSON và HMAC-SHA256 hoặc API Key. Tài khoản, mã đơn, chiều vào và số tiền đều phải hợp lệ. Xác nhận chính xác thời điểm, định dạng mã, nghĩa của tiền vào/ra và một bộ webhook sandbox đã được SePay gửi lại. Chỉ đặt SEPAY_LIVE_VERIFIED=true sau khi chủ có đủ bằng chứng và chấp thuận. Trong trường hợp sai số tiền, sai mã, đến muộn hoặc payload cùng ID bị đổi, nhân viên kiểm tra dòng tiền độc lập. [SePay Webhooks](https://docs.sepay.vn/tich-hop-webhooks.html) · [Tài khoản và VA](https://developer.sepay.vn/vi/sepay-webhooks/tai-khoan-ngan-hang)
 

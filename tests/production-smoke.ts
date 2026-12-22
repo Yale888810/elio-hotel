@@ -72,7 +72,7 @@ async function run() {
         const code = staffTotp(identity, secret).generate();
         await page.getByLabel("Mã xác thực MFA").fill(code);
         await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-        await page.getByRole("heading", { name: "Lịch phòng" }).waitFor();
+        await page.getByRole("heading", { name: "Quản trị khách sạn" }).waitFor();
         const receipt = { action: "manual-confirm", id: booking.id, version: booking.version, amount: booking.amount,
           reference: "fixture-" + randomUUID(), reason: "Verified synthetic fixture" };
         const result = await page.request.post(base + "/api/staff/operations", { headers: { Origin: base }, data: receipt });

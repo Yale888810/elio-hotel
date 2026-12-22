@@ -3,6 +3,7 @@ import type { z } from "zod";
 import type { Booking, Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { intakeEnabled, localPreview } from "@/lib/env";
+import { queueBookingMail } from "@/modules/mail/jobs";
 import { audit } from "@/modules/operations/audit";
 import { Problem } from "@/lib/problem";
 import { equalsSecret, hmac, sha256 } from "@/lib/security";
@@ -80,6 +81,7 @@ export async function holdRoom(input: HoldRequest, key: string, staff?: { id: st
     if (!staff && !localPreview()) {
       const hotel = await tx.branch.findUniqueOrThrow({ where: { id: BRANCH_ID } });
       if (!hotel.policyVi || !hotel.policyEn || (!hotel.contactPhone && !hotel.contactEmail)) throw new Problem("ORDER_CLOSED", 403);
+      if (!input.recoveryEmail) throw new Problem("INVALID_INPUT", 400);
     }
     if (quote.amount !== input.expectedAmount) throw new Problem("QUOTE_CHANGED", 409);
     const slot = input.voucher ? await claimVoucherSlot(tx, input.voucher, now) : undefined;
@@ -100,6 +102,7 @@ export async function holdRoom(input: HoldRequest, key: string, staff?: { id: st
         },
       },
     });
+    await queueBookingMail(tx, booking, "MAIL_HELD");
     await audit(tx, "hold.created", booking.id, staff?.id, { source: booking.source });
     return { booking, created: true };
   }, { isolationLevel: "ReadCommitted" }).catch((error: unknown) => {

@@ -82,6 +82,8 @@ try {
 
 Đăng nhập bằng tên owner và mật khẩu vừa đặt. Chuyển lịch sang ngày nhận phòng đã chọn. Lịch hiển thị giữ chỗ, đơn đặt, đệm dọn và bảo trì khi có dữ liệu. Owner và quản lý có thể nhập hộ, xử lý lịch, xác minh khách, nhận/trả phòng và theo dõi yêu cầu hủy. Owner quản lý giá, chính sách, voucher, tài khoản, đối soát, báo cáo và ghi nhận hoàn tiền đã thực hiện theo quy trình. Owner hoặc quản lý có thể tải ảnh phòng lên. Tài khoản dọn chỉ thấy phòng, giờ và nhiệm vụ.
 
+Trong dashboard owner, chọn **Tạo voucher** để đặt mã, số tiền giảm, khoảng hiệu lực, số lượt và phạm vi áp dụng. Vào **Lịch và mã nhận phòng** để mở đơn đã thanh toán, xác minh khách và ghi PIN đã cài trên khóa. Checkout chỉ mở PIN trong khung giờ hợp lệ khi phòng sẵn sàng.
+
 Mục **Kênh liên hệ** cho owner chỉnh hotline, email, địa chỉ và liên kết Facebook, Messenger, Zalo, Google Maps. Trang Liên hệ chỉ hiển thị kênh đã điền. Trên mobile, nút hỗ trợ nằm bên trái và thanh đặt phòng nằm bên phải.
 
 ## Đăng nhập Google cho khách
@@ -89,6 +91,12 @@ Mục **Kênh liên hệ** cho owner chỉnh hotline, email, địa chỉ và li
 Tạo OAuth client loại Web application trên Google Cloud, cấu hình màn hình đồng ý và danh sách tài khoản thử. Điền `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET` vào cấu hình riêng của môi trường. Với `PUBLIC_URL=http://localhost:3000`, đăng ký callback `http://localhost:3000/api/auth/google/callback`. Trên staging dùng đúng origin HTTPS của staging và cùng đường dẫn callback. Khởi động lại web sau khi thêm cấu hình. [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
 
 Menu Tài khoản có lịch sử, liên kết chi tiết đơn, tên và số điện thoại. Khách đặt khi đã đăng nhập thấy đơn trong lịch sử. Để lưu một đơn vãng lai, mở lại checkout từ trình duyệt đang có phiên của đơn, đăng nhập nếu cần và chọn **Lưu đơn vào tài khoản**. Email Google hiển thị theo tài khoản đã xác thực. Admin dùng tài khoản nhân viên và MFA riêng.
+
+## Email đặt phòng và nhận phòng
+
+Worker xử lý email ghi nhận yêu cầu đặt, xác nhận thanh toán và thông báo khi mã nhận phòng đã sẵn sàng. Khách mở liên kết vào đơn đã xác thực để xem PIN. Khách có thể mở đơn qua tài khoản đã lưu đơn hoặc dùng quy trình hỗ trợ tra cứu nếu đổi thiết bị. Trên localhost, dùng email mẫu và xem các file `.eml` trong `.local/mail-preview`. Mở `npm.cmd run worker` cùng web nếu chạy chế độ local thông thường. Lệnh `npm.cmd run pancake:preview` tự chạy worker cho database thử.
+
+Trên VPS, cấu hình `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` trong file môi trường riêng. Với Gmail dùng cổng 587 và mật khẩu ứng dụng của tài khoản gửi. `npm.cmd run mail:check` kiểm tra đăng nhập SMTP bằng TLS. Theo dõi hàng đợi email trong `/admin`. [Triển khai và nghiệm thu](deploy/RUNBOOK.md)
 
 ## Kiểm thử và build
 

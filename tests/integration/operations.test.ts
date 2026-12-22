@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac, randomInt, randomUUID } from "node:crypto";
+import { readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
 import { after, test } from "node:test";
 import { db } from "@/lib/db";
 import { holdRoom, guestBooking, type HoldRequest } from "@/modules/booking/holds";
@@ -13,6 +15,7 @@ import { extensionQuote, holdExtension } from "@/modules/booking/extensions";
 import { guestAccess, processAccessJob } from "@/modules/operations/access";
 import { recordDoorCode, revokeDoorCode } from "@/modules/operations/manual-access";
 import { parseSePay, reconcileSePay, verifySePay, type SePayConfig } from "@/modules/payments/sepay";
+import { processBookingMail } from "@/modules/mail/booking-mail";
 
 process.env.DATABASE_URL = testDatabaseUrl();
 process.env.APP_MODE = "local";
@@ -27,6 +30,7 @@ const codes: string[] = [];
 const today = new Date();
 const date = (offset: number) => localParts(new Date(+today + offset * DAY)).date;
 const email = "fixture-" + randomUUID() + "@example.test";
+const previewFile = (id: string) => join(".local", "mail-preview", id + ".eml");
 
 function draft(roomId: string, offset: number, time = "14:00", amount = roomId === "room-201" ? 249_000 : 199_000): HoldRequest {
   return { roomId, date: date(offset), time, package: "AFTERNOON", expectedAmount: amount,
@@ -40,6 +44,8 @@ async function create(input: HoldRequest) {
 }
 
 after(async () => {
+  const mail = await database.outboxJob.findMany({ where: { bookingId: { in: ids }, kind: { startsWith: "MAIL_" } } });
+  await Promise.all(mail.map((job) => rm(previewFile(job.id), { force: true })));
   await database.$transaction(async (tx) => {
     const extensions = await tx.stayExtension.findMany({ where: { bookingId: { in: ids } }, select: { id: true } });
     await tx.occupancy.deleteMany({ where: { OR: [{ id: { in: maintenance } }, { bookingId: { in: ids } }, { extensionId: { in: extensions.map((item) => item.id) } }] } });
@@ -189,4 +195,42 @@ test("manual PIN needs confirmation, cannot be reused, and can be replaced and r
   const events = await database.auditEvent.findMany({ where: { entityId: first.id, action: { startsWith: "access.manual_" } } });
   assert.equal(events.length, 3);
   assert.equal(JSON.stringify(events).includes(replacement), false);
+});
+
+test("booking and manual check-in emails follow the payment, verification, and PIN window", async () => {
+  const order = await create({ ...draft("room-101", 24), recoveryEmail: email });
+  const mail = (kind: string) => database.outboxJob.findFirst({ where: { bookingId: order.id, kind } });
+  async function drain(at = new Date()) {
+    for (let i = 0; i < 60 && await processBookingMail(at); i++) { /* bounded drain */ }
+  }
+  async function preview(kind: string) {
+    const job = await mail(kind);
+    assert.ok(job?.doneAt);
+    const body = await readFile(previewFile(job.id), "utf-8");
+    assert.ok(body.includes(email));
+    assert.ok(body.replace(/=\r?\n/g, "").includes("checkout?id=3D" + order.id));
+    return body;
+  }
+
+  await drain();
+  assert.match(await preview("MAIL_HELD"), /^Subject: .*(?:\[TEST\]|=5BTEST=5D)/m);
+  const paid = await simulatePayment(order);
+  await drain();
+  await preview("MAIL_PAID");
+
+  const pin = String(randomInt(1_000_000, 9_999_999));
+  await recordDoorCode(owner, paid, { version: paid.version, pin, start: paid.startAt, end: paid.endAt, confirmed: true, oldRemoved: false });
+  assert.equal(await mail("MAIL_ACCESS"), null);
+  const latest = await database.booking.findUniqueOrThrow({ where: { id: order.id } });
+  await verifyGuest(owner, latest, latest.version);
+  const scheduled = await mail("MAIL_ACCESS");
+  assert.ok(scheduled);
+  assert.equal(+scheduled.dueAt, +paid.startAt);
+  await drain(new Date(+paid.startAt - 1));
+  assert.equal((await mail("MAIL_ACCESS"))?.doneAt, null);
+  await drain(paid.startAt);
+  await drain(new Date(+paid.startAt + 30_000));
+  assert.equal((await mail("MAIL_ACCESS"))?.attempts, 1);
+  assert.ok(!(await preview("MAIL_ACCESS")).includes(pin));
+  assert.equal((await guestAccess(order.id, paid.startAt))?.code, pin);
 });

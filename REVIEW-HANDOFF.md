@@ -2,7 +2,18 @@
 
 Bản trên nhánh `release/next` dùng hai phòng và ba ca cố định. Xem [tiêu chí và kết quả nghiệm thu](docs/RELEASE-CHECKLIST.md) cho bản này. Các mốc bên dưới ghi lại cấu hình và kết quả trước khi thay đổi nghiệp vụ đặt phòng.
 
-Nhánh Pancake chỉ kiểm tra quyền đọc và ghi nhận sự kiện đơn thử. Xem [phạm vi và giới hạn](docs/PANCAKE.md). Chạy `npm.cmd run test:integration --` với PostgreSQL test đã chuẩn bị để kiểm tra lại.
+## Mốc dashboard và email giao dịch
+
+| Hạng mục | Kết quả |
+|---|---|
+| Kiểm tra source | Lint, typecheck, build, 9 unit và 14 tích hợp PostgreSQL đều đạt. |
+| Trình duyệt | 22 kịch bản Chromium đạt. Dashboard được kiểm tra ở 1440px trên Chromium và 390px trên WebKit. Tạo voucher từ dashboard và báo giá giảm đúng 15.000đ trên DB thử. Kịch bản Pancake qua kiểm tra sai mã, sai số tiền, báo có lặp, quá hạn và checkout tự chuyển trạng thái. |
+| Bản production cục bộ | Smoke test đạt với nhận đặt đã đóng, MFA và ghi tiền thủ công trên DB thử. Compose đã qua kiểm tra cấu hình. VPS chưa được cấp. |
+| Email | Kiểm thử tạo và xử lý ba mốc trên database thử. Email nhận phòng chỉ được xếp gửi khi đủ điều kiện nhận mã, chứa liên kết đến đơn. Mật khẩu SMTP nằm trong cấu hình riêng. |
+
+Review hàng đợi trong [booking-mail.ts](src/modules/mail/booking-mail.ts), nghiệp vụ lên lịch trong [jobs.ts](src/modules/mail/jobs.ts) và các ca tại [operations.test.ts](tests/integration/operations.test.ts). SMTP xử lý thử lại theo lease. Nếu máy dừng sau khi máy chủ mail đã chấp nhận thư, lần thử lại dùng cùng Message-ID. Cần nghiệm thu thư ở inbox trước khi mở bán. Khách vãng lai đổi thiết bị cần quy trình tra cứu đã xác minh hoặc đơn đã lưu vào tài khoản.
+
+Checkout Pancake đã có QR và thông báo báo có ở chế độ thử. Phần thu tiền thật chờ Pancake xác nhận nguồn báo có và QR Techcombank cho checkout ELIO. [Phạm vi và cách thử](docs/PANCAKE.md)
 
 ## Mốc tài khoản, chọn giờ và nhận phòng thủ công
 

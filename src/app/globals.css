@@ -204,6 +204,13 @@ code, kbd, samp, pre { font-family: var(--body); font-variant-numeric: tabular-n
 
 .admin-header { display: flex; align-items: center; gap: 20px; justify-content: space-between; margin-block-end: 30px; }
 .admin-header h1 { font-size: clamp(1.85rem, 4.2vw, 3.3rem); }
+.admin-overview { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 28px; justify-content: space-between; padding: 16px; border: 1px solid var(--line); background: var(--paper); margin-bottom: 24px; }
+.admin-shortcuts { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-shortcuts .admin-quiet { border-color: var(--line); color: inherit; background: transparent; }
+.admin-shortcuts .admin-quiet:hover { background: var(--paper-deep, var(--paper)); border-color: var(--gold); }
+.admin-mail-status { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.admin-mail-status .muted { font-size: .875rem; }
+.admin-jump, #admin-calendar { scroll-margin-top: 24px; }
 .date-filter { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin-block-end: 12px; }
 .date-filter label { display: grid; gap: 5px; }
 .timeline { overflow: auto; border: 1px solid var(--line); background: var(--paper); }

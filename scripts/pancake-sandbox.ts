@@ -28,18 +28,27 @@ async function preview() {
   }
   const token = await readFile(tokenPath, "utf8");
   if (!/^[a-f0-9]{64}$/i.test(token)) throw new Error("Invalid preview token in .local.");
+  const env = { ...process.env, APP_MODE: "local", ELIO_PANCAKE_PREVIEW_DIST: "1", PUBLIC_URL: origin, DATABASE_URL: testUrl,
+    PAYMENT_PROVIDER: sandboxProvider, LOCK_PROVIDER: "disabled", BOOKING_OPEN: "false",
+    PANCAKE_SANDBOX_SECRET: token, PANCAKE_API_KEY: "", PANCAKE_SHOP_ID: "", PANCAKE_WEBHOOK_SECRET: "",
+    GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", IMAGE_VOLUME: ".local/pancake-preview-uploads" };
   const child = spawn(process.execPath, [
     "node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", "3106",
-  ], {
-    stdio: "inherit", windowsHide: true,
-    env: { ...process.env, APP_MODE: "local", ELIO_PANCAKE_PREVIEW_DIST: "1", PUBLIC_URL: origin, DATABASE_URL: testUrl,
-      PAYMENT_PROVIDER: sandboxProvider, LOCK_PROVIDER: "disabled", BOOKING_OPEN: "false",
-      PANCAKE_SANDBOX_SECRET: token, PANCAKE_API_KEY: "", PANCAKE_SHOP_ID: "", PANCAKE_WEBHOOK_SECRET: "",
-      GOOGLE_CLIENT_ID: "", GOOGLE_CLIENT_SECRET: "", IMAGE_VOLUME: ".local/pancake-preview-uploads" },
-  });
-  child.once("error", () => { console.error("Could not start the preview server."); process.exitCode = 1; });
-  child.once("exit", (code) => { process.exitCode = code ?? 1; });
-  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => child.kill());
+  ], { stdio: "inherit", windowsHide: true, env });
+  const worker = spawn(process.execPath, ["--import", "tsx", "scripts/worker.ts"], { stdio: "inherit", windowsHide: true, env });
+  let stopping = false;
+  function stop(code: number) {
+    if (stopping) return;
+    stopping = true;
+    process.exitCode = code;
+    child.kill();
+    worker.kill();
+  }
+  child.once("error", () => { console.error("Could not start the preview server."); stop(1); });
+  worker.once("error", () => { console.error("Could not start the preview worker."); stop(1); });
+  child.once("exit", (code) => stop(code ?? 1));
+  worker.once("exit", (code) => stop(code ?? 1));
+  for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => stop(0));
 }
 
 async function receive(reference: string, value: string) {

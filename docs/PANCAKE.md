@@ -2,7 +2,7 @@
 
 ## Chạy thử trên Windows
 
-Dùng Node 24 và PostgreSQL local. Từ thư mục dự án, mở môi trường thử bằng lệnh dưới đây. Lệnh khởi tạo dữ liệu mẫu trên database riêng `elio_pancake_preview_test` và chạy web ở cổng 3106.
+Dùng Node 24 và PostgreSQL local. Từ thư mục dự án, mở môi trường thử bằng lệnh dưới đây. Lệnh khởi tạo dữ liệu mẫu trên database riêng `elio_pancake_preview_test`, chạy web ở cổng 3106 và mở worker cho đơn thử.
 
 ```powershell
 npm.cmd run pancake:preview
@@ -17,6 +17,7 @@ npm.cmd run pancake:receive -- ELIO0123456789ABCDEF 199000
 ```
 
 4. Checkout tự đổi từ **Đang giữ phòng** sang **Đã xác nhận mô phỏng**. Lượt giữ sai mã, sai số tiền hoặc quá hạn chuyển báo có vào hàng chờ đối soát. Một giao dịch được ghi nhận tối đa một lần.
+5. Mở dashboard tại cổng 3106 để xem đơn thử đúng database. Owner hoặc quản lý ghi PIN thử và xác minh khách. Nếu điền email thử khi đặt, worker ghi thư vào `.local/mail-preview`. PIN chỉ xuất hiện trong phiên đơn đủ quyền, trong đúng ca nhận phòng.
 
 Môi trường thử chỉ chạy với ứng dụng local và PostgreSQL loopback có tên kết thúc bằng `_test`. Token nhận báo có nằm trong `.local` và dùng riêng cho fixture. Chạy Playwright với `$env:ELIO_E2E_MODE='pancake'` và `npm.cmd run test:e2e` để kiểm tra QR riêng theo đơn, trường hợp sai mã hoặc sai số tiền, gửi lặp và việc checkout tự cập nhật.
 

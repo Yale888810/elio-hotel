@@ -145,6 +145,7 @@ export function OwnerConsole({ initial, date }: { initial: Settings; date: strin
       </details>
       <details><summary>Voucher</summary>
         {data.vouchers.map((item) => <p key={item.code}>{item.code} · {money(item.amount, "vi")} · {item.enabled ? "Đang bật" : "Đã tắt"}</p>)}
+        <div id="admin-vouchers" className="admin-jump">
         <StaffForm label="Lưu voucher" send={(f) => save({ kind: "voucher", code: field(f, "code").toUpperCase(), amount: Number(field(f, "amount")),
           maxUses: Number(field(f, "maximum")), starts: field(f, "starts"), ends: field(f, "ends"), package: field(f, "package") || undefined,
           roomTypeId: field(f, "roomTypeId") || undefined, enabled: f.get("enabled") === "on" })}>
@@ -157,6 +158,7 @@ export function OwnerConsole({ initial, date }: { initial: Settings; date: strin
           <label>Hạng<select name="roomTypeId"><option value="">Tất cả</option>{branch.roomTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           <label className="check-row"><input type="checkbox" name="enabled" defaultChecked /> Bật voucher</label>
         </StaffForm>
+        </div>
       </details>
       <details><summary>Nhân viên</summary>
         <ul className="staff-list">{data.staff.map((member) => <li key={member.id}>{member.username} · {member.role} · {member.enabled ? "Đang bật" : "Đã tắt"}
@@ -169,6 +171,7 @@ export function OwnerConsole({ initial, date }: { initial: Settings; date: strin
         </StaffForm>
       </details>
       <details><summary>Đối soát và báo cáo</summary>
+        <div id="admin-payment-review" className="admin-jump">
         <StaffForm label="Xem báo cáo" send={async (f) => {
           setSummary(await staffRequest("/api/staff/report?" + new URLSearchParams({ date: field(f, "date"), period: field(f, "period") })));
         }}>
@@ -187,6 +190,7 @@ export function OwnerConsole({ initial, date }: { initial: Settings; date: strin
             action: "resolve-payment-review", id: event.id, reason: field(f, "reason"),
           })}><label>Kết quả và mã tham chiếu<input name="reason" required minLength={3} /></label></StaffForm>
         </li>)}</ul> : <p>Hàng đợi đối soát trống.</p>}
+        </div>
       </details>
     </div>
   </section>;
