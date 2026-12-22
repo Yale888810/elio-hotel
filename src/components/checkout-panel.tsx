@@ -28,7 +28,7 @@ function Transfer({ details, locale }: { details: NonNullable<GuestView["payment
       <div><dt>{t("Số tài khoản", "Account number")}</dt><dd>{details.account} <button type="button" className="text-link" onClick={() => void copy(details.account, t("số tài khoản", "account number"))}>{t("Sao chép", "Copy")}</button></dd></div>
       <div><dt>{t("Nội dung", "Transfer reference")}</dt><dd><code>{details.code}</code> <button type="button" className="text-link" onClick={() => void copy(details.code, t("nội dung", "reference"))}>{t("Sao chép", "Copy")}</button></dd></div>
     </dl>
-    <p role="status">{copied}</p>
+    {copied && <p role="status" className="form-toast">{copied}</p>}
     <p className="notice">{t("Nếu đã chuyển khoản, vui lòng chờ đối soát trước khi thực hiện thêm giao dịch.", "If you already transferred, wait for reconciliation before sending another payment.")}</p>
   </div>;
 }
@@ -41,6 +41,7 @@ export function CheckoutPanel({ locale, initial }: { locale: Locale; initial: Gu
   const [network, setNetwork] = useState(false);
   const [pending, setPending] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [hiddenAccess, setHiddenAccess] = useState("");
   const [reason, setReason] = useState("");
   const [extensionCode, setExtensionCode] = useState<StayCode>("SHORT");
   const [quote, setQuote] = useState<{ amount: number; endAt: string } | null>(null);
@@ -48,6 +49,15 @@ export function CheckoutPanel({ locale, initial }: { locale: Locale; initial: Gu
   const paid = booking.status === "PAID";
   const refreshable = booking.status !== "EXPIRED";
   const path = "/api/bookings/" + booking.id;
+  const accessKey = booking.access ? booking.version + ":" + booking.access.endsAt : "";
+  const accessValidFor = booking.access ? Date.parse(booking.access.endsAt) - Date.parse(booking.serverNow) : 0;
+  const access = !network && hiddenAccess !== accessKey ? booking.access : null;
+
+  useEffect(() => {
+    if (!accessKey) return;
+    const hidden = window.setTimeout(() => setHiddenAccess(accessKey), Math.max(0, accessValidFor));
+    return () => window.clearTimeout(hidden);
+  }, [accessKey, accessValidFor]);
 
   useEffect(() => {
     if (!active) return;
@@ -134,6 +144,7 @@ export function CheckoutPanel({ locale, initial }: { locale: Locale; initial: Gu
     <section className="checkout-panel">
       <h2 role="status">{title}</h2>
       <p className="muted">{paid ? t("Mã đặt phòng", "Booking reference") : t("Mã lượt giữ", "Hold reference")} <code className="break-all">{booking.id}</code></p>
+      {booking.simulatedWebhook && <p className="notice">{t("Thanh toán mô phỏng bằng webhook SePay. Không chuyển tiền.", "SePay webhook simulation. Do not send money.")}</p>}
       {active && <>
         <p className="countdown" aria-label={t("Thời gian giữ còn lại", "Time remaining")}>{countdown}</p>
         {remaining > 0 && booking.payment && <Transfer details={booking.payment} locale={locale} />}
@@ -141,13 +152,15 @@ export function CheckoutPanel({ locale, initial }: { locale: Locale; initial: Gu
           <button className="button" onClick={() => void command("/checkout")} disabled={pending || remaining === 0}>
             {pending ? t("Đang xác nhận…", "Confirming…") : t("Mô phỏng đã thanh toán", "Simulate payment")}
           </button></>}
-        {!booking.mock && !booking.payment && <p className="notice">{booking.manual
+        {!booking.mock && !booking.payment && !booking.simulatedWebhook && <p className="notice">{booking.manual
           ? t("Nhân viên xác nhận thanh toán sau khi đối soát. Vui lòng chờ hướng dẫn.", "Staff confirm payment after reconciliation. Please wait for instructions.")
           : t("Chưa có kênh thanh toán cho lượt giữ này.", "Payment is unavailable for this hold.")}</p>}
       </>}
-      {paid && <p className="notice">{booking.access
-        ? t("Mã thử khóa cửa ", "Test access code ") + booking.access.code + " · " + timeLabel(booking.access.endsAt, locale)
-        : t("Nhận phòng với sự hỗ trợ của nhân viên.", "Staff will assist you during check-in.")}</p>}
+      {paid && <div className="notice access-card" role="status">{access ? <>
+        <span>{access.simulated ? t("Mã nhận phòng thử nghiệm", "Test check-in code") : t("Mã nhận phòng", "Check-in code")}</span>
+        <strong>{access.code}</strong>
+        <small>{t("Hết hiệu lực lúc", "Valid until")} {timeLabel(access.endsAt, locale)}</small>
+      </> : t("Nhận phòng với sự hỗ trợ của nhân viên.", "Staff will assist you during check-in.")}</div>}
       {paid && !booking.cancellation && booking.stayStatus !== "CHECKED_OUT" && new Date(booking.endAt) > new Date(booking.serverNow) &&
         <details className="checkout-tools">
           <summary>{t("Gia hạn lưu trú", "Extend your stay")}</summary>

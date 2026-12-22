@@ -1,6 +1,6 @@
 # Elio Hotel
 
-Website đặt phòng theo giờ của Elio Hotel tại Cần Thơ. Bản nghiệm thu chạy trên PostgreSQL thật, có tìm phòng động VI/EN, giữ chỗ, tra cứu, lịch, đặt hộ, dọn phòng, thanh toán thử và đối soát. Xem [REVIEW-HANDOFF.md](REVIEW-HANDOFF.md) để biết bằng chứng và các phần chờ nghiệm thu thực tế.
+Website đặt phòng theo giờ của Elio Hotel tại Cần Thơ. Bản nghiệm thu chạy trên PostgreSQL, có lịch chọn ngày, bảng chọn giờ, đăng nhập Google cho khách, quản lý PIN có hỗ trợ và liên hệ cấu hình từ trang quản trị. Xem [REVIEW-HANDOFF.md](REVIEW-HANDOFF.md) để biết bằng chứng và phần chờ nghiệm thu thực tế.
 
 ## Chạy trên Windows PowerShell
 
@@ -63,6 +63,8 @@ Giá mẫu là 275.000đ và 550.000đ cho Elio Serein, 325.000đ và 650.000đ 
 
 Tạo tài khoản chủ cục bộ trước khi mở [lịch quản trị](http://localhost:3000/admin).
 
+Chạy `./scripts/create-owner.ps1 -Username owner` tại PowerShell để nhập mật khẩu ẩn trên terminal. Nếu PowerShell yêu cầu dùng các lệnh trực tiếp, chạy khối bên dưới từ thư mục dự án. Mật khẩu phải dài 14–128 ký tự.
+
 ```powershell
 $ownerPassword = Read-Host 'Nhập mật khẩu chủ từ 14 ký tự' -AsSecureString
 $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ownerPassword)
@@ -78,6 +80,14 @@ try {
 
 Đăng nhập bằng tên owner và mật khẩu vừa đặt. Chuyển lịch sang ngày nhận phòng đã chọn. Lịch hiển thị giữ chỗ, đơn đặt, đệm dọn và bảo trì khi có dữ liệu. Owner và quản lý có thể nhập hộ, xử lý lịch, xác minh khách, nhận/trả phòng và theo dõi yêu cầu hủy. Owner quản lý giá, chính sách, voucher, tài khoản, đối soát, báo cáo và ghi nhận hoàn tiền đã thực hiện theo quy trình. Owner hoặc quản lý có thể tải ảnh phòng lên. Tài khoản dọn chỉ thấy phòng, giờ và nhiệm vụ.
 
+Mục **Kênh liên hệ** cho owner chỉnh hotline, email, địa chỉ và liên kết Facebook, Messenger, Zalo, Google Maps. Trang Liên hệ chỉ hiển thị kênh đã điền. Trên mobile, nút hỗ trợ nằm bên trái và thanh đặt phòng nằm bên phải.
+
+## Đăng nhập Google cho khách
+
+Tạo OAuth client loại Web application trên Google Cloud, cấu hình màn hình đồng ý và danh sách tài khoản thử. Điền `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET` vào cấu hình riêng của môi trường. Với `PUBLIC_URL=http://localhost:3000`, đăng ký callback `http://localhost:3000/api/auth/google/callback`. Trên staging dùng đúng origin HTTPS của staging và cùng đường dẫn callback. Khởi động lại web sau khi thêm cấu hình. [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect)
+
+Menu Tài khoản có lịch sử, liên kết chi tiết đơn, tên và số điện thoại. Khách đặt khi đã đăng nhập thấy đơn trong lịch sử. Để lưu một đơn vãng lai, mở lại checkout từ trình duyệt đang có phiên của đơn, đăng nhập nếu cần và chọn **Lưu đơn vào tài khoản**. Email Google hiển thị theo tài khoản đã xác thực. Admin dùng tài khoản nhân viên và MFA riêng.
+
 ## Kiểm thử và build
 
 ```powershell
@@ -88,6 +98,9 @@ npm.cmd run db:test:prepare
 npm.cmd run test:integration
 npm.cmd exec -- playwright install chromium
 npm.cmd run test:e2e
+$env:ELIO_E2E_MODE = 'sepay'
+npm.cmd run test:e2e
+Remove-Item Env:ELIO_E2E_MODE
 npm.cmd run build
 npm.cmd run test:production
 npm.cmd audit --audit-level=high
@@ -108,7 +121,9 @@ Build là bước xác minh mã nguồn. Khi chạy bằng npm.cmd run start, đ
 ## Chế độ thanh toán và nhận phòng
 
 - `PAYMENT_PROVIDER=mock` dùng cho dev trên loopback. `manual` cho nhân viên ghi nhận tiền đã kiểm tra độc lập. `disabled` khóa luồng thanh toán. `sepay` cần cấu hình tài khoản chính hoặc VA và xác nhận hợp đồng dữ liệu trước khi bật.
-- `LOCK_PROVIDER=disabled` chuyển khách sang nhận phòng có người hỗ trợ. Chế độ `mock` cho kiểm thử worker phát và thu hồi mã trên loopback ở dev. TTLock chờ model, vùng API, gateway và nghiệm thu thiết bị.
+- Bộ test `ELIO_E2E_MODE=sepay` khởi động web với `SEPAY_SIMULATION=true`, database riêng có hậu tố `_test` và thông tin ký sinh cho từng lượt chạy. Trang checkout có nhãn mô phỏng và ẩn QR. [Báo cáo nghiệm thu SePay](docs/SEPAY-ACCEPTANCE.md)
+- `LOCK_PROVIDER=disabled` chuyển khách sang nhận phòng có nhân viên hỗ trợ. Dev local có thể nhập PIN thử nghiệm từ lịch quản trị. Chế độ `mock` cho phép worker tạo PIN thử khi điều kiện nhận phòng đạt. Thiết lập PIN thật cần môi trường HTTPS đã được duyệt, `LOCK_PROVIDER=manual`, và nhân viên xác nhận đã thử mã trên đúng khóa trong khung giờ của đơn. TTLock chờ model, vùng API, gateway và nghiệm thu thiết bị.
+- Khi đổi hoặc thu hồi PIN thật, nhân viên thao tác trên khóa và xác nhận trong lịch quản trị. Mã có thể được ẩn trước để chờ thu hồi thiết bị. Nhật ký ghi người, giờ, trạng thái và phòng. Sổ dấu vân tay của PIN chặn cấp lại PIN đã từng ghi nhận. Giữ `APP_SECRET` ổn định trong một môi trường để các giá trị đã bảo vệ và sổ PIN tiếp tục hoạt động khi khởi động lại.
 - Email OTP dùng hộp thư thử ở local. Khi chạy cho khách thật, tra cứu từ thiết bị khác cần nhân viên xác minh và cấp mã dùng một lần theo quy trình đã duyệt.
 
 

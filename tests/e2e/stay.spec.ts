@@ -58,14 +58,29 @@ test("mobile search and language change preserve the dates and package", async (
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/vi");
   await expect(page.locator("[data-stay-search]")).toHaveAttribute("data-enhanced", "true");
-  await page.getByLabel("Ngày nhận phòng").fill(date);
+  const datePicker = page.getByRole("button", { name: /^Ngày nhận phòng/ });
+  await datePicker.click();
+  const calendar = page.getByRole("dialog", { name: "Ngày nhận phòng" });
+  await expect(calendar).toBeVisible();
+  const day = calendar.locator('[data-day="' + date + '"]');
+  for (let offset = 0; offset < 3 && await day.count() === 0; offset++) {
+    await calendar.getByRole("button", { name: "Tháng sau" }).click();
+  }
+  await day.click();
+  await expect(datePicker).toBeFocused();
   await expect(page).toHaveURL(new RegExp("date=" + date));
-  await page.getByLabel("Giờ nhận phòng").selectOption("21:30");
+  await page.getByRole("button", { name: /^Giờ nhận phòng/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Giờ nhận phòng" });
+  await expect(sheet).toBeVisible();
+  const bottom = await sheet.evaluate((dialog) => Math.round(window.innerHeight - dialog.getBoundingClientRect().bottom));
+  expect(bottom).toBe(0);
+  await page.screenshot({ path: test.info().outputPath("time-picker-mobile.png"), caret: "initial" });
+  await sheet.getByRole("button", { name: "21:30", exact: true }).click();
   await page.getByRole("radio", { name: "24 giờ" }).check();
   await expect(page).toHaveURL(/package=FULL/);
   await page.getByRole("link", { name: "English", exact: true }).click();
-  await expect(page.getByLabel("Arrival date")).toHaveValue(date);
-  await expect(page.getByLabel("Arrival time")).toHaveValue("21:30");
+  await expect(page.getByRole("button", { name: /^Arrival date/ })).toContainText(date.split("-").reverse().join("/"));
+  await expect(page.getByRole("button", { name: /^Arrival time/ })).toContainText("21:30");
   await expect(page.getByRole("radio", { name: "24 hr" })).toBeChecked();
   await expect(page.locator("[data-stay-search]")).toHaveAttribute("data-enhanced", "true");
   await page.getByRole("link", { name: "Tiếng Việt", exact: true }).click();
@@ -75,9 +90,28 @@ test("mobile search and language change preserve the dates and package", async (
   await page.getByRole("link", { name: "English", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find your room");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByLabel("Arrival date")).toHaveValue(date);
-  await expect(page.getByLabel("Arrival time")).toHaveValue("21:30");
+  await expect(page.getByRole("button", { name: /^Arrival date/ })).toContainText(date.split("-").reverse().join("/"));
+  await expect(page.getByRole("button", { name: /^Arrival time/ })).toContainText("21:30");
   await expect(page.getByRole("radio", { name: "24 hr" })).toBeChecked();
+});
+
+test("desktop calendar popover supports arrow navigation, dismissal and focus restoration", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto("/vi?date=" + date + "&time=09%3A00&package=SHORT");
+  const trigger = page.getByRole("button", { name: /^Ngày nhận phòng/ });
+  await trigger.click();
+  const calendar = page.getByRole("dialog", { name: "Ngày nhận phòng" });
+  await expect(calendar.locator('[data-day="' + date + '"]')).toBeFocused();
+  const next = localParts(new Date(+localStart(date, "00:00") + DAY)).date;
+  await page.keyboard.press("ArrowRight");
+  await expect(calendar.locator('[data-day="' + next + '"]')).toBeFocused();
+  const width = await calendar.evaluate((dialog) => dialog.getBoundingClientRect().width);
+  expect(width).toBeLessThan(500);
+  await page.screenshot({ path: info.outputPath("calendar-desktop.png"), caret: "initial" });
+  await page.keyboard.press("Escape");
+  await expect(calendar).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(date));
 });
 
 test("quotes, hold, private access, network recovery, mock payment and staff calendar", async ({ page, browser, request }) => {
@@ -147,7 +181,7 @@ test("quotes, hold, private access, network recovery, mock payment and staff cal
   await database.staff.create({ data: { username: owner, passwordHash: await hashPassword(password), role: "OWNER" } });
   await page.goto("/admin");
   await page.getByLabel("Tên đăng nhập").fill(owner);
-  await page.getByLabel("Mật khẩu").fill(password);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page.getByRole("heading", { name: "Lịch phòng" })).toBeVisible();
   await page.getByLabel("Ngày hiển thị").fill(arrival);
@@ -262,7 +296,7 @@ test("owner books by phone, uploads a real fixture image and housekeeping stays 
     const day = localParts(new Date(Date.now() + 51 * DAY)).date;
     await page.goto("/admin?date=" + day);
     await page.getByLabel("Tên đăng nhập").fill(operator);
-    await page.getByLabel("Mật khẩu").fill(password);
+    await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Đăng nhập" }).click();
     await expect(page.getByRole("heading", { name: "Lịch phòng" })).toBeVisible();
     await page.getByLabel("Ngày hiển thị").fill(day);
@@ -308,7 +342,7 @@ test("owner books by phone, uploads a real fixture image and housekeeping stays 
     const other = await browserContext.newPage();
     await other.goto("/admin");
     await other.getByLabel("Tên đăng nhập").fill(cleaner);
-    await other.getByLabel("Mật khẩu").fill(password);
+    await other.getByLabel("Mật khẩu", { exact: true }).fill(password);
     await other.getByRole("button", { name: "Đăng nhập" }).click();
     await expect(other.getByRole("heading", { name: "Công việc buồng phòng" })).toBeVisible();
     const clean = await other.request.get("/api/staff/calendar?date=" + day);

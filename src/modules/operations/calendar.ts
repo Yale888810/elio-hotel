@@ -4,6 +4,7 @@ import { liveOccupancy } from "@/modules/booking/availability";
 import { DAY, localParts, localStart } from "@/modules/booking/time";
 import { BRANCH_ID } from "@/modules/catalog/settings";
 import type { Actor } from "./orders";
+import { manualAccessProvider } from "./manual-access";
 
 export function selectedDate(value?: string) {
   if (value) {
@@ -29,7 +30,7 @@ export async function calendar(actor: Actor, date: string) {
     date, now: now.toISOString(), start: from.toISOString(), role: actor.role, roomList,
     tasks: tasks.map((task) => ({ ...task, dueAt: task.dueAt.toISOString() })),
   };
-  if (actor.role === "HOUSEKEEPING") return { ...common, rooms: [], exceptions: [] };
+  if (actor.role === "HOUSEKEEPING") return { ...common, rooms: [], exceptions: [], accessMode: null };
   const [rooms, exceptions] = await Promise.all([
     client.room.findMany({
       where: { branchId: BRANCH_ID, enabled: true }, orderBy: { code: "asc" },
@@ -40,6 +41,7 @@ export async function calendar(actor: Actor, date: string) {
           booking: { select: {
             id: true, guestName: true, guestPhone: true, amount: true, status: true, stayStatus: true, version: true, source: true, package: true,
             verification: { select: { createdAt: true } },
+            accessGrant: { select: { provider: true, status: true, startsAt: true, endsAt: true } },
             cancellation: { select: { approved: true, refundAmount: true, refundedAt: true, reason: true } },
           } },
         },
@@ -56,6 +58,7 @@ export async function calendar(actor: Actor, date: string) {
   ]);
   return {
     ...common,
+    accessMode: manualAccessProvider(),
     rooms: rooms.map((room) => ({ ...room, occupancies: room.occupancies.map((item) => ({
       ...item, startAt: item.startAt.toISOString(), endAt: item.endAt.toISOString(), blockedTo: item.blockedTo.toISOString(),
     })) })),

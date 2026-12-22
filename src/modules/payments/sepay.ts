@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { equalsSecret, sha256 } from "@/lib/security";
 import { Problem } from "@/lib/problem";
+import { databaseUrl, localPreview } from "@/lib/env";
 import { audit } from "@/modules/operations/audit";
 import { localStart } from "@/modules/booking/time";
 import { settleBooking } from "./settlement";
@@ -10,11 +11,17 @@ import { settleExtension } from "@/modules/booking/extensions";
 
 export type SePayConfig = {
   secret: string; auth: "hmac" | "apikey"; account: string; subAccount: string | null;
-  bank: string; qrAccount: string;
+  bank: string; qrAccount: string; mode: "test" | "live";
 };
 
 export function sePayConfig(): SePayConfig | null {
-  if (process.env.PAYMENT_PROVIDER !== "sepay" || process.env.SEPAY_LIVE_VERIFIED !== "true") return null;
+  if (process.env.PAYMENT_PROVIDER !== "sepay") return null;
+  const simulation = process.env.SEPAY_SIMULATION === "true";
+  if (simulation) {
+    if (!localPreview()) return null;
+    const url = new URL(databaseUrl());
+    if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) || !/^\/[a-z][a-z0-9_]*_test$/.test(url.pathname)) return null;
+  } else if (process.env.SEPAY_LIVE_VERIFIED !== "true") return null;
   const auth = process.env.SEPAY_AUTH;
   const secret = process.env.SEPAY_WEBHOOK_SECRET ?? "";
   const account = process.env.SEPAY_EXPECTED_ACCOUNT ?? "";
@@ -27,7 +34,7 @@ export function sePayConfig(): SePayConfig | null {
     || (match !== "main" && match !== "subaccount")
     || (match === "subaccount" && !/^[A-Za-z\d-]{2,48}$/.test(subAccount))
     || (match === "main" && qrAccount !== account)) return null;
-  return { auth, secret, account, bank, qrAccount, subAccount: match === "subaccount" ? subAccount : null };
+  return { auth, secret, account, bank, qrAccount, subAccount: match === "subaccount" ? subAccount : null, mode: simulation ? "test" : "live" };
 }
 
 export function verifySePay(config: SePayConfig, headers: Headers, bytes: Buffer, now: Date) {
@@ -78,7 +85,8 @@ export async function reconcileSePay(config: SePayConfig, item: ReturnType<typeo
     else if (!code) issue = "MISSING_PAYMENT_CODE";
     const booking = !issue && code?.startsWith("ELIO") ? await tx.booking.findUnique({ where: { paymentCode: code } }) : null;
     const extension = !issue && code?.startsWith("ELIX") ? await tx.stayExtension.findUnique({ where: { paymentCode: code } }) : null;
-    const receipt = { provider: "sepay" as const, reference: item.id, amount: item.transferAmount, at: item.at };
+    const receipt = { provider: "sepay" as const, reference: item.id, amount: item.transferAmount, at: item.at,
+      paymentCode: code ?? undefined, environment: config.mode === "test" ? "TEST" : "LIVE" };
     if (!issue) {
       if (booking) issue = (await settleBooking(tx, booking, receipt, now)).issue ?? "";
       else if (extension) issue = (await settleExtension(tx, extension, receipt, now)).issue ?? "";
@@ -95,7 +103,7 @@ export async function reconcileSePay(config: SePayConfig, item: ReturnType<typeo
 
 export function paymentInstructions(paymentCode: string | null, amount: number) {
   const config = sePayConfig();
-  if (!config || !paymentCode || !/^(?:ELIO|ELIX)[A-F0-9]{16}$/.test(paymentCode)) return null;
+  if (!config || config.mode !== "live" || !paymentCode || !/^(?:ELIO|ELIX)[A-F0-9]{16}$/.test(paymentCode)) return null;
   const url = new URL("https://vietqr.app/img");
   url.search = new URLSearchParams({ acc: config.qrAccount, bank: config.bank, amount: String(amount), des: paymentCode }).toString();
   return { code: paymentCode, bank: config.bank, account: config.qrAccount, qr: url.toString() };

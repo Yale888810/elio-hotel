@@ -24,6 +24,8 @@ export function errorMessage(locale: Locale, code: string) {
     ORDER_CLOSED: ["Elio chưa mở nhận đặt phòng qua web.", "Online booking is currently closed."],
     RATE_LIMIT: ["Vui lòng đợi trước khi thử lại.", "Please wait before trying again."],
     INVALID_STATE: ["Thao tác không phù hợp với trạng thái hiện tại.", "This action is unavailable in the current state."],
+    PIN_REUSED: ["Mã này đã được dùng. Hãy thiết lập và xác nhận một mã mới.", "This PIN has already been used. Set and verify a new code."],
+    LOCK_REVOCATION_REQUIRED: ["Hãy thu hồi mã cũ trên khóa và xác nhận trước khi tiếp tục.", "Revoke the previous code on the lock and confirm before continuing."],
     PAYMENT_REVIEW: ["Giao dịch cần nhân viên đối soát.", "The payment needs staff review."],
     INVALID_INPUT: ["Vui lòng kiểm tra các thông tin đã nhập.", "Check the information you entered."],
     INVALID_START: ["Giờ nhận phòng đã qua hoặc nằm ngoài khung đặt. Hãy chọn giờ khác.", "This time has passed or is outside the booking window. Choose a different time."],

@@ -47,6 +47,11 @@ model Branch {
   horizonDays           Int         @default(180)
   contactPhone          String?
   contactEmail          String?
+  contactFacebook       String?
+  contactMessenger      String?
+  contactZalo           String?
+  contactAddress        String?
+  contactMaps           String?
   policyVi              String?
   policyEn              String?
   policyRevision        Int         @default(1)
@@ -154,6 +159,8 @@ model Booking {
   requestHash     String
   guestTokenHash  String
   guestEmail      String?
+  customerId      String?       @db.Uuid
+  customer        Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
   environment     String        @default("TEST")
   guestSessionEnd DateTime?     @db.Timestamptz(3)
   paymentCode     String?       @unique
@@ -179,6 +186,7 @@ model Booking {
 
   @@index([status, holdExpiresAt])
   @@index([guestPhone, createdAt])
+  @@index([customerId, createdAt])
   @@map("bookings")
 }
 
@@ -269,6 +277,7 @@ enum GrantStatus {
   ACTIVE
   FAILED
   REVOKED
+  REVOCATION_PENDING
 }
 
 enum ReviewStatus {
@@ -327,12 +336,44 @@ model AccessGrant {
   bookingId String      @id @db.Uuid
   booking   Booking     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   provider  String
+  roomId    String?
+  recordedBy String?    @db.Uuid
   status    GrantStatus @default(PENDING)
   secret    String?
   startsAt  DateTime    @db.Timestamptz(3)
   endsAt    DateTime    @db.Timestamptz(3)
   updatedAt DateTime    @updatedAt @db.Timestamptz(3)
   @@map("access_grants")
+}
+
+model DoorCodeUse {
+  fingerprint String @id
+  bookingId   String @db.Uuid
+  roomId      String
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  @@index([bookingId])
+  @@map("door_code_uses")
+}
+
+model Customer {
+  id        String @id @default(uuid()) @db.Uuid
+  googleSub String @unique
+  email     String
+  name      String
+  phone     String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  sessions  CustomerSession[]
+  bookings  Booking[]
+  @@map("customers")
+}
+
+model CustomerSession {
+  tokenHash  String @id
+  customerId String @db.Uuid
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime @db.Timestamptz(3)
+  @@index([expiresAt])
+  @@map("customer_sessions")
 }
 
 model RecoveryChallenge {

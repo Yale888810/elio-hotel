@@ -6,6 +6,7 @@ import { message, type Locale } from "@/lib/locale";
 import type { StayConfig, StayRequest } from "@/modules/catalog/settings";
 import { localParts, BOOKING_HORIZON } from "@/modules/booking/time";
 import { availableTimes } from "@/modules/booking/stay-selection";
+import { StayDatePicker, StayTimePicker } from "./stay-pickers";
 
 const staticSubscription = () => () => undefined;
 const clientSnapshot = () => true;
@@ -21,6 +22,8 @@ export function StayForm({ locale, configs, stay, action, roomId, now, change, s
 }) {
   const enhanced = useSyncExternalStore(staticSubscription, clientSnapshot, serverSnapshot);
   const t = (vi: string, en: string) => message(locale, vi, en);
+  const min = localParts(now).date;
+  const max = localParts(new Date(+now + BOOKING_HORIZON)).date;
   const slots = availableTimes(stay.date, configs.find((item) => item.code === stay.package), now);
   const changeWindow = (form: HTMLFormElement | null, update: Partial<StayRequest> = {}) => {
     const selected = form && new FormData(form);
@@ -33,10 +36,15 @@ export function StayForm({ locale, configs, stay, action, roomId, now, change, s
   return <form className="stay-form" data-stay-search data-enhanced={enhanced} action={action} aria-label={t("Tìm phòng trống", "Find a room")}
     onSubmit={submit ? (event) => { event.preventDefault(); submit(); } : undefined}>
     {roomId && <input type="hidden" name="roomId" value={roomId} />}
-    <label>
+    {enhanced ? <>
+      <input type="hidden" name="date" value={stay.date} />
+      <input type="hidden" name="time" value={stay.time} />
+      <StayDatePicker date={stay.date} min={min} max={max} locale={locale} onChange={(date) => changeWindow(null, { date })} />
+      <StayTimePicker time={stay.time} slots={slots} locale={locale} onChange={(time) => changeWindow(null, { time })} />
+    </> : <><label>
       <span><CalendarDays size={16} aria-hidden />{t("Ngày nhận phòng", "Arrival date")}</span>
-      <span className="local-date"><input name="date" type="date" lang={locale === "vi" ? "vi-VN" : "en-GB"} min={localParts(now).date}
-        max={localParts(new Date(+now + BOOKING_HORIZON)).date} value={stay.date}
+      <span className="local-date"><input name="date" type="date" lang={locale === "vi" ? "vi-VN" : "en-GB"} min={min}
+        max={max} value={stay.date}
         onChange={(event) => changeWindow(event.currentTarget.form, { date: event.currentTarget.value })} required />
         <span className="date-value" aria-hidden>{stay.date ? stay.date.split("-").reverse().join("/") : "DD/MM/YYYY"}</span></span>
     </label>
@@ -46,7 +54,7 @@ export function StayForm({ locale, configs, stay, action, roomId, now, change, s
         {!slots.includes(stay.time) && <option value={stay.time}>{stay.time || t("Chọn ngày khác", "Choose another date")}</option>}
         {slots.map((time) => <option key={time}>{time}</option>)}
       </select>
-    </label>
+    </label></>}
     <fieldset className="stay-packages">
       <legend>{t("Thời lượng", "Stay length")}</legend>
       <div>{configs.map((config) => <label key={config.code} className="stay-package">
@@ -55,6 +63,6 @@ export function StayForm({ locale, configs, stay, action, roomId, now, change, s
         <span>{durationText(config.durationMinutes, locale)}</span>
       </label>)}</div>
     </fieldset>
-    <button className="button stay-submit" type="submit">{label ?? t("Xem phòng trống", "Find availability")}<ArrowRight size={17} aria-hidden /></button>
+    <button className="button stay-submit" type="submit" disabled={enhanced && !stay.time}>{label ?? t("Xem phòng trống", "Find availability")}<ArrowRight size={17} aria-hidden /></button>
   </form>;
 }

@@ -61,6 +61,8 @@ export async function settleExtension(tx: Prisma.TransactionClient, extension: S
   now = new Date(Math.max(+now, Date.now()));
   const booking = await tx.booking.findUniqueOrThrow({ where: { id: target.id } });
   const current = await tx.stayExtension.findUniqueOrThrow({ where: { id: extension.id }, include: { occupancy: true } });
+  if (receipt.environment && receipt.environment !== booking.environment) return { issue: "ENVIRONMENT_MISMATCH" };
+  if (receipt.paymentCode && receipt.paymentCode !== current.paymentCode) return { issue: "PAYMENT_CODE_CHANGED" };
   const reference = receipt.provider + ":" + receipt.reference;
   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${"payment:" + reference}, 0))`;
   const prior = await tx.paymentAttempt.findUnique({ where: { reference } });

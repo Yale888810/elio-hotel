@@ -51,7 +51,7 @@ export async function expireHolds(now = new Date()) {
   }
 }
 
-export async function holdRoom(input: HoldRequest, key: string, staff?: { id: string; source: "PHONE" | "ZALO" | "FACEBOOK" }) {
+export async function holdRoom(input: HoldRequest, key: string, staff?: { id: string; source: "PHONE" | "ZALO" | "FACEBOOK" }, customerId?: string) {
   if (!staff && !intakeEnabled()) throw new Problem("ORDER_CLOSED", 403);
   const client = db();
   const requestHash = sha256(JSON.stringify([
@@ -63,7 +63,7 @@ export async function holdRoom(input: HoldRequest, key: string, staff?: { id: st
     await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${"key:" + key}, 0))`;
     const existing = await tx.booking.findUnique({ where: { idempotencyKey: key } });
     if (existing) {
-      if (!equalsSecret(existing.requestHash, requestHash)) throw new Problem("KEY_REUSED", 409);
+      if (!equalsSecret(existing.requestHash, requestHash) || existing.customerId !== (customerId ?? null)) throw new Problem("KEY_REUSED", 409);
       return { booking: existing, created: false };
     }
 
@@ -90,7 +90,7 @@ export async function holdRoom(input: HoldRequest, key: string, staff?: { id: st
         startAt: quote.startAt, endAt: quote.endAt, amount: quote.amount, currency: quote.currency,
         holdExpiresAt: holdDeadline(now, quote.startAt), policyVersion: quote.policyVersion, policySnapshotVi: quote.policyVi, policySnapshotEn: quote.policyEn,
         paymentCode: "ELIO" + randomBytes(8).toString("hex").toUpperCase(),
-        environment: localPreview() ? "TEST" : "LIVE", guestEmail: input.recoveryEmail, createdBy: staff?.id, source: staff?.source ?? "WEB",
+        environment: localPreview() ? "TEST" : "LIVE", guestEmail: input.recoveryEmail, createdBy: staff?.id, source: staff?.source ?? "WEB", customerId,
         baseAmount: quote.baseAmount, surchargeAmount: quote.surcharge, discountAmount: quote.discount,
         voucherUse: input.voucher ? { create: { code: input.voucher, slot } } : undefined,
         guestName: input.name, guestPhone: input.phone, idempotencyKey: key, requestHash,
@@ -124,10 +124,13 @@ export function bookingSummary(booking: Booking, now = new Date()) {
   };
 }
 
-export async function guestBooking(id: string, token: string | undefined) {
-  if (!token || !/^[a-zA-Z0-9_-]{43}$/.test(token)) throw new Problem("NOT_FOUND", 404);
+export async function guestBooking(id: string, token: string | undefined, customerId?: string) {
+  const guestSession = token && /^[a-zA-Z0-9_-]{43}$/.test(token);
+  if (!guestSession && !customerId) throw new Problem("NOT_FOUND", 404);
   const booking = await db().booking.findUnique({ where: { id }, include: { room: { include: { roomType: true } } } });
-  if (!booking || (booking.guestSessionEnd?.valueOf() ?? booking.createdAt.valueOf() + GUEST_SESSION_SECONDS * 1000) <= Date.now()
+  if (booking && customerId && booking.customerId === customerId) return booking;
+  if (!booking || !token || !guestSession
+    || (booking.guestSessionEnd?.valueOf() ?? booking.createdAt.valueOf() + GUEST_SESSION_SECONDS * 1000) <= Date.now()
     || !equalsSecret(sha256(token), booking.guestTokenHash)) {
     throw new Problem("NOT_FOUND", 404);
   }

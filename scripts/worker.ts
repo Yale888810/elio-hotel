@@ -16,6 +16,7 @@ async function run() {
       for (let index = 0; index < 20 && await processAccessJob(); index++) { /* bounded work per tick */ }
       if (process.env.WORKER_HEARTBEAT) await writeFile(process.env.WORKER_HEARTBEAT, new Date().toISOString());
       await db().localMail.deleteMany({ where: { expiresAt: { lte: new Date() } } });
+      await db().customerSession.deleteMany({ where: { expiresAt: { lte: new Date() } } });
     } catch (error) {
       console.error("Hold expiration failed", error instanceof Error ? error.name : typeof error);
     }

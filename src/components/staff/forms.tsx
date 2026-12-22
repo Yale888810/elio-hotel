@@ -7,8 +7,8 @@ export function field(form: FormData, name: string) {
   return String(form.get(name) ?? "");
 }
 
-export function StaffForm({ children, send, label = "Lưu" }: {
-  children?: ReactNode; send: (form: FormData) => Promise<unknown>; label?: string;
+export function StaffForm({ children, send, label = "Lưu", resetOnSuccess }: {
+  children?: ReactNode; send: (form: FormData) => Promise<unknown>; label?: string; resetOnSuccess?: boolean;
 }) {
   const [working, setWorking] = useState(false);
   const [result, setResult] = useState("");
@@ -17,10 +17,12 @@ export function StaffForm({ children, send, label = "Lưu" }: {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (working) return;
-    const form = new FormData(event.currentTarget);
+    const element = event.currentTarget;
+    const form = new FormData(element);
     setWorking(true); setFailed(false); setResult("");
     try {
       const output = await send(form) as { code?: string } | undefined;
+      if (resetOnSuccess) element.reset();
       setResult(output?.code ? "Mã dùng một lần · " + output.code : "Đã lưu.");
     } catch (error) {
       setFailed(true);
@@ -32,7 +34,7 @@ export function StaffForm({ children, send, label = "Lưu" }: {
 
   return <form className="staff-form" onSubmit={submit}>
     {children}
-    <button className="button" type="submit" disabled={working}>{working ? "Đang lưu…" : label}</button>
+    <button className="button" type="submit" disabled={working} aria-busy={working}>{working && <span className="button-spinner" aria-hidden />}{working ? "Đang lưu…" : label}</button>
     {result && <p role={failed ? "alert" : "status"} className={failed ? "notice" : "staff-feedback"}>{result}</p>}
   </form>;
 }

@@ -12,8 +12,11 @@ const credentials = z.object({
 
 export async function login(form: FormData) {
   const input = credentials.safeParse(Object.fromEntries(form));
-  if (!input.success || !(await signIn(input.data.username, input.data.password, input.data.code))) redirect("/admin?login=failed");
-  redirect("/admin");
+  const query = new URLSearchParams();
+  const date = z.iso.date().safeParse(form.get("date"));
+  if (date.success) query.set("date", date.data);
+  if (!input.success || !(await signIn(input.data.username, input.data.password, input.data.code))) query.set("login", "failed");
+  redirect("/admin" + (query.size ? "?" + query.toString() : ""));
 }
 
 export async function logout() {

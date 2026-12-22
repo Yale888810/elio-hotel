@@ -67,6 +67,9 @@ export function HoldForm({ locale, intent, amount, voucher, disabled, onConflict
       </label>
     </div>
     {error && <p role="alert" className="notice">{error}</p>}
-    <button className="button" disabled={pending || disabled} type="submit">{pending ? t("Đang giữ phòng…", "Placing your hold…") : t("Giữ phòng", "Hold this room")} <ArrowRight size={16} aria-hidden /></button>
+    <button className="button" disabled={pending || disabled} type="submit" aria-busy={pending}>
+      {pending && <span className="button-spinner" aria-hidden />}
+      {pending ? t("Đang giữ phòng…", "Placing your hold…") : t("Giữ phòng", "Hold this room")} {!pending && <ArrowRight size={16} aria-hidden />}
+    </button>
   </form>;
 }

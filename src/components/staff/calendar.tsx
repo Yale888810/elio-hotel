@@ -6,6 +6,7 @@ import { DAY, localParts, MINUTE, timeLabel } from "@/modules/booking/time";
 import { money } from "@/modules/pricing/pricing";
 import { ManualHold } from "./manual-hold";
 import { field, formStay, RoomPicker, StaffForm, staffRequest, StayInputs } from "./forms";
+import { AccessTools, type AccessMode } from "./access-tools";
 
 type Event = Calendar["rooms"][number]["occupancies"][number];
 type Operate = (action: string, body: object) => Promise<unknown>;
@@ -19,8 +20,9 @@ function eventLabel(event: Event) {
   return "Đã đặt";
 }
 
-function BookingTools({ event, date, roomId, rooms, operate, owner }: {
+function BookingTools({ event, date, roomId, rooms, operate, owner, accessMode, refresh }: {
   event: Event; date: string; roomId: string; rooms: Calendar["roomList"]; operate: Operate; owner: boolean;
+  accessMode: AccessMode; refresh: () => void;
 }) {
   const item = event.booking;
   if (!item) return event.kind === "MAINTENANCE" ? <StaffForm label="Kết thúc bảo trì" send={() => operate("close-maintenance", { id: event.id })} /> : null;
@@ -41,6 +43,8 @@ function BookingTools({ event, date, roomId, rooms, operate, owner }: {
       {item.stayStatus === "IN_HOUSE" && <StaffForm label="Xác nhận trả phòng" send={() => operate("check-out", key)} />}
       {item.verification && <StaffForm label="Cấp mã khôi phục tại quầy" send={() => operate("recover-in-person", { id: item.id })} />}
     </details>}
+    {item.status === "PAID" && (accessMode || item.accessGrant) && <AccessTools booking={item}
+      mode={item.stayStatus === "CHECKED_OUT" ? null : accessMode} start={event.startAt} end={event.endAt} refresh={refresh} />}
     {item.stayStatus === "SCHEDULED" && <details><summary>Đổi phòng hoặc giờ</summary>
       <StaffForm label="Cập nhật lịch" send={(form) => operate("change", {
         ...key, roomId: field(form, "roomId"), stay: formStay(form),
@@ -197,7 +201,8 @@ export function StaffCalendar({ initial }: { initial: Calendar }) {
         {events.length ? <ul>{events.map((event) => <li key={event.id} id={"event-" + event.id}>
           <strong>{event.roomCode} · {eventLabel(event)}</strong> · {timeLabel(event.startAt, "vi")} → {timeLabel(event.endAt, "vi")}
           {event.booking && <div>{event.booking.guestName} · {money(event.booking.amount, "vi")} · <code>{event.booking.id}</code></div>}
-          <BookingTools event={event} date={date} roomId={event.roomId} rooms={data.roomList} operate={operate} owner={data.role === "OWNER"} />
+          <BookingTools event={event} date={date} roomId={event.roomId} rooms={data.roomList} operate={operate} owner={data.role === "OWNER"}
+            accessMode={data.accessMode} refresh={() => setCycle((value) => value + 1)} />
         </li>)}</ul> : <p>Chưa có lượt giữ hoặc đặt trong ngày này.</p>}
         {data.exceptions.length > 0 && <><h3>Ngoại lệ cần xử lý</h3><ul>{data.exceptions.map((item) => <li key={item.id}>
           {item.room.code} · {item.cancellation ? item.cancellation.reason : "Đang ở quá giờ"} · {item.id}

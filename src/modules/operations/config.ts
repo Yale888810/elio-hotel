@@ -12,12 +12,31 @@ import { requireRole, type Actor } from "./orders";
 const date = z.iso.date();
 const packageCode = z.enum(PACKAGES);
 const money = z.number().int().positive().max(100_000_000);
+const contactPhone = z.string().trim().max(32).regex(/^[+\d ()-]*$/).refine((value) => {
+  if (!value) return true;
+  const digits = value.replace(/\D/g, "");
+  return digits.length >= 7 && digits.length <= 15 && !value.slice(1).includes("+");
+});
+const contactLink = (provider: "facebook" | "messenger" | "zalo" | "maps") => z.string().trim().max(500).refine((value) => {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password || url.port || url.pathname === "/") return false;
+    const hosts = { facebook: ["facebook.com", "www.facebook.com", "m.facebook.com"],
+      messenger: ["m.me", "messenger.com", "www.messenger.com"], zalo: ["zalo.me", "oa.zalo.me"], maps: ["maps.app.goo.gl", "maps.google.com"] };
+    return hosts[provider].includes(url.hostname) || provider === "maps" &&
+      (["google.com", "www.google.com", "goo.gl"].includes(url.hostname) && /^\/maps(?:\/|$)/.test(url.pathname));
+  } catch { return false; }
+});
 const rateInput = z.object({ kind: z.literal("rate"), roomTypeId: z.string().max(64), package: packageCode,
   rule: z.enum(["BASE", "WEEKEND", "DATE"]), date: date.optional(), amount: money });
 export const ratePreviewInput = z.object({ change: rateInput, previewDate: date });
 const fields = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("hotel"), buffer: z.number().int().min(0).max(180), horizon: z.number().int().min(1).max(180),
     phone: z.string().max(32).regex(/^[+\d ()-]*$/), email: z.union([z.literal(""), z.email().max(254)]), policyVi: z.string().max(4000), policyEn: z.string().max(4000) }),
+  z.object({ kind: z.literal("contact"), phone: contactPhone,
+    email: z.union([z.literal(""), z.email().max(254)]), address: z.string().trim().max(240),
+    facebook: contactLink("facebook"), messenger: contactLink("messenger"), zalo: contactLink("zalo"), maps: contactLink("maps") }),
   z.object({ kind: z.literal("package"), package: packageCode, duration: z.number().int().min(30).max(1440),
     interval: z.number().int().min(15).max(120), first: z.number().int().min(0).max(1439), last: z.number().int().min(0).max(1439) }),
   rateInput,
@@ -100,6 +119,12 @@ export async function updateConfig(actor: Actor, value: z.infer<typeof configInp
       await tx.branch.update({ where: { id: BRANCH_ID }, data: {
         cleaningBufferMinutes: change.buffer, horizonDays: change.horizon, contactPhone: change.phone || null,
         contactEmail: change.email || null, policyVi: change.policyVi || null, policyEn: change.policyEn || null,
+      } });
+    } else if (change.kind === "contact") {
+      await tx.branch.update({ where: { id: BRANCH_ID }, data: {
+        contactPhone: change.phone || null, contactEmail: change.email || null, contactAddress: change.address || null,
+        contactFacebook: change.facebook || null, contactMessenger: change.messenger || null,
+        contactZalo: change.zalo || null, contactMaps: change.maps || null,
       } });
     } else if (change.kind === "package") {
       if (change.last < change.first) throw new Problem("INVALID_START", 422);

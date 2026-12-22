@@ -16,6 +16,7 @@ const config: NextConfig = {
         ],
       },
       { source: "/:locale(vi|en)/checkout", headers: noStore },
+      { source: "/:locale(vi|en)/account", headers: noStore },
       { source: "/admin/:path*", headers: noStore },
     ];
   },

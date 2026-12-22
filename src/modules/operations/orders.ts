@@ -35,7 +35,8 @@ async function ensureNoExtension(tx: Prisma.TransactionClient, id: string, now: 
 
 async function revokeLocalAccess(tx: Prisma.TransactionClient, bookingId: string) {
   const grant = await tx.accessGrant.findUnique({ where: { bookingId } });
-  if (grant?.status === "ACTIVE" && grant.provider !== "mock") throw new Problem("INVALID_STATE", 409);
+  if (grant?.status === "REVOCATION_PENDING" || (grant?.status === "ACTIVE" && grant.endsAt > new Date()
+    && grant.provider !== "mock" && grant.provider !== "manual-test")) throw new Problem("LOCK_REVOCATION_REQUIRED", 409);
   await tx.accessGrant.updateMany({ where: { bookingId }, data: { status: "REVOKED", secret: null } });
 }
 

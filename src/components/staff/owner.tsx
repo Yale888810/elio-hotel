@@ -78,15 +78,26 @@ export function OwnerConsole({ initial, date }: { initial: Settings; date: strin
   return <section className="owner-console">
     <h2>Quản lý khách sạn</h2>
     <div className="staff-quick">
-      <details><summary>Cấu hình và liên hệ</summary>
+      <details><summary>Cấu hình lưu trú</summary>
         <StaffForm send={(f) => save({ kind: "hotel", buffer: Number(field(f, "buffer")), horizon: Number(field(f, "horizon")),
-          phone: field(f, "phone"), email: field(f, "email"), policyVi: field(f, "vi"), policyEn: field(f, "en") })}>
+          phone: branch.contactPhone ?? "", email: branch.contactEmail ?? "", policyVi: field(f, "vi"), policyEn: field(f, "en") })}>
           <label>Đệm dọn (phút)<input name="buffer" type="number" min="0" max="180" defaultValue={branch.cleaningBufferMinutes} required /></label>
           <label>Ngày đặt trước tối đa<input name="horizon" type="number" min="1" max="180" defaultValue={branch.horizonDays} required /></label>
-          <label>Điện thoại hỗ trợ<input name="phone" defaultValue={branch.contactPhone ?? ""} maxLength={32} /></label>
-          <label>Email hỗ trợ<input name="email" type="email" defaultValue={branch.contactEmail ?? ""} /></label>
           <label>Chính sách VI<textarea name="vi" defaultValue={branch.policyVi ?? ""} maxLength={4000} /></label>
           <label>Chính sách EN<textarea name="en" defaultValue={branch.policyEn ?? ""} maxLength={4000} /></label>
+        </StaffForm>
+      </details>
+      <details><summary>Kênh liên hệ</summary>
+        <StaffForm label="Lưu kênh liên hệ" send={(f) => save({ kind: "contact", phone: field(f, "phone"), email: field(f, "email"),
+          address: field(f, "address"), facebook: field(f, "facebook"), messenger: field(f, "messenger"),
+          zalo: field(f, "zalo"), maps: field(f, "maps") })}>
+          <label>Hotline<input name="phone" type="tel" maxLength={32} defaultValue={branch.contactPhone ?? ""} /></label>
+          <label>Email<input name="email" type="email" maxLength={254} defaultValue={branch.contactEmail ?? ""} /></label>
+          <label>Địa chỉ<input name="address" maxLength={240} defaultValue={branch.contactAddress ?? ""} /></label>
+          <label>Facebook<input name="facebook" type="url" maxLength={500} defaultValue={branch.contactFacebook ?? ""} /></label>
+          <label>Messenger<input name="messenger" type="url" maxLength={500} defaultValue={branch.contactMessenger ?? ""} /></label>
+          <label>Zalo<input name="zalo" type="url" maxLength={500} defaultValue={branch.contactZalo ?? ""} /></label>
+          <label>Google Maps<input name="maps" type="url" maxLength={500} defaultValue={branch.contactMaps ?? ""} /></label>
         </StaffForm>
       </details>
       <details><summary>Gói, giá và phụ thu</summary>

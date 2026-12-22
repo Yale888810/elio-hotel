@@ -68,7 +68,7 @@ async function run() {
         const page = await browser.newPage();
         await page.goto(base + "/admin");
         await page.getByLabel("Tên đăng nhập").fill(identity);
-        await page.getByLabel("Mật khẩu").fill(password);
+        await page.getByLabel("Mật khẩu", { exact: true }).fill(password);
         const code = staffTotp(identity, secret).generate();
         await page.getByLabel("Mã xác thực MFA").fill(code);
         await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
@@ -81,7 +81,7 @@ async function run() {
         const second = await browser.newPage();
         await second.goto(base + "/admin");
         await second.getByLabel("Tên đăng nhập").fill(identity);
-        await second.getByLabel("Mật khẩu").fill(password);
+        await second.getByLabel("Mật khẩu", { exact: true }).fill(password);
         await second.getByLabel("Mã xác thực MFA").fill(code);
         await second.getByRole("button", { name: "Đăng nhập", exact: true }).click();
         await second.getByRole("alert").filter({ hasText: "Không thể đăng nhập" }).waitFor();

@@ -1,11 +1,11 @@
-import { cookies } from "next/headers";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { localMockEnabled } from "@/lib/env";
 import { Problem } from "@/lib/problem";
 import { failure, jsonBody, response } from "@/lib/http";
 import { verifyOrigin } from "@/lib/security";
-import { bookingSummary, guestBooking, guestCookie } from "@/modules/booking/holds";
+import { bookingSummary } from "@/modules/booking/holds";
+import { currentGuestBooking } from "@/modules/customer/booking";
 import { cancelExtension, extensionQuote, holdExtension, settleExtension } from "@/modules/booking/extensions";
 import { PACKAGES } from "@/modules/catalog/settings";
 import { requestCancellation } from "@/modules/operations/orders";
@@ -24,7 +24,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   try {
     verifyOrigin(request);
     const id = z.uuid().parse((await ctx.params).id);
-    const booking = await guestBooking(id, (await cookies()).get(guestCookie(id))?.value);
+    const booking = await currentGuestBooking(id);
     const body = input.parse(await jsonBody(request));
     if (body.action === "cancel") {
       await requestCancellation(booking, body.version, body.reason);

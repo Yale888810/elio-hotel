@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { localMockEnabled } from "@/lib/env";
 import { guestAccess } from "@/modules/operations/access";
-import { paymentInstructions } from "@/modules/payments/sepay";
+import { paymentInstructions, sePayConfig } from "@/modules/payments/sepay";
 import { bookingSummary, guestBooking } from "./holds";
 
 export async function guestView(booking: Awaited<ReturnType<typeof guestBooking>>) {
@@ -19,6 +19,7 @@ export async function guestView(booking: Awaited<ReturnType<typeof guestBooking>
     image: image ? "/api/room-images/" + image.id : booking.room.roomType.slug === "serein" ? "/images/serein.webp" : booking.room.roomType.slug === "lumiere" ? "/images/lumiere.webp" : null,
     policyVi: booking.policySnapshotVi, policyEn: booking.policySnapshotEn,
     simulatedPayment: receipt?.provider === "mock",
+    simulatedWebhook: sePayConfig()?.mode === "test",
     mock: localMockEnabled(), manual: process.env.PAYMENT_PROVIDER === "manual",
     payment: summary.status === "HELD" ? paymentInstructions(booking.paymentCode, booking.amount) : null,
     cancellation: cancellation ? { ...cancellation, refundedAt: cancellation.refundedAt?.toISOString() ?? null } : null,

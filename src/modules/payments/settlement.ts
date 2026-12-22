@@ -5,7 +5,7 @@ import { expireRoom, lockRoom } from "@/modules/booking/holds";
 
 export type Receipt = {
   provider: "mock" | "sepay" | "manual"; reference: string; amount: number; at: Date; actorId?: string; reason?: string;
-  version?: number;
+  version?: number; paymentCode?: string; environment?: string;
 };
 
 export async function settleBooking(tx: Prisma.TransactionClient, target: Booking, receipt: Receipt, now: Date) {
@@ -13,6 +13,8 @@ export async function settleBooking(tx: Prisma.TransactionClient, target: Bookin
   now = new Date(Math.max(+now, Date.now()));
   const booking = await tx.booking.findUniqueOrThrow({ where: { id: target.id } });
   if (booking.roomId !== target.roomId) return { issue: "ROOM_CHANGED" as const };
+  if (receipt.environment && receipt.environment !== booking.environment) return { issue: "ENVIRONMENT_MISMATCH" as const };
+  if (receipt.paymentCode && receipt.paymentCode !== booking.paymentCode) return { issue: "PAYMENT_CODE_CHANGED" as const };
   const reference = receipt.provider + ":" + receipt.reference;
   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${"payment:" + reference}, 0))`;
   const prior = await tx.paymentAttempt.findUnique({ where: { reference } });

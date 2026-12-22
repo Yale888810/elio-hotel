@@ -11,6 +11,7 @@ import { createMaintenance, closeMaintenance, changeBooking, changeStayStatus, v
 import { simulatePayment } from "@/modules/payments/mock";
 import { extensionQuote, holdExtension, settleExtension } from "@/modules/booking/extensions";
 import { guestAccess, processAccessJob } from "@/modules/operations/access";
+import { recordDoorCode, revokeDoorCode } from "@/modules/operations/manual-access";
 import { parseSePay, reconcileSePay, verifySePay, type SePayConfig } from "@/modules/payments/sepay";
 
 process.env.DATABASE_URL = testDatabaseUrl();
@@ -46,6 +47,7 @@ after(async () => {
     await tx.paymentAttempt.deleteMany({ where: { bookingId: { in: ids } } });
     await tx.localMail.deleteMany({ where: { bookingId: { in: ids } } });
     await tx.outboxJob.deleteMany({ where: { bookingId: { in: ids } } });
+    await tx.doorCodeUse.deleteMany({ where: { bookingId: { in: ids } } });
     await tx.booking.deleteMany({ where: { id: { in: ids } } });
     await tx.voucher.deleteMany({ where: { code: { in: codes } } });
     await tx.auditEvent.deleteMany({ where: { OR: [{ actorId: owner.id }, { entityId: { in: ids } }] } });
@@ -118,7 +120,7 @@ test("concurrent staff changes keep a single version and paid cancellation requi
 });
 
 test("SePay authenticates raw bytes and reconciles duplicate, mismatched, and late deposits without resurrecting a room", async () => {
-  const config: SePayConfig = { auth: "hmac", secret: randomUUID(), account: "0123400000", subAccount: "TESTVA", bank: "VPBank", qrAccount: "0123499999" };
+  const config: SePayConfig = { auth: "hmac", secret: randomUUID(), account: "0000000000", subAccount: "TESTVA", bank: "FIXTURE", qrAccount: "0000000001", mode: "test" };
   const order = await create(draft("room-101", 67));
   const other = await create(draft("room-102", 67));
   const now = new Date();
@@ -175,4 +177,32 @@ test("simulator retries after an offline attempt, protects the PIN window, and r
     delete process.env.LOCK_SIM_OFFLINE;
     process.env.LOCK_PROVIDER = "disabled";
   }
+});
+
+test("manual PIN needs confirmation, cannot be reused, and can be replaced and revoked with audit", async () => {
+  const first = await simulatePayment(await create(draft("room-101", 73)));
+  const second = await simulatePayment(await create(draft("room-102", 73)));
+  const pin = String(randomInt(1_000_000, 9_999_999));
+  const replacement = String(Number(pin) + 1);
+  const options = { version: first.version, pin, start: first.startAt, end: first.endAt, confirmed: true, oldRemoved: false };
+  await assert.rejects(recordDoorCode(owner, first, { ...options, confirmed: false }), /INVALID_INPUT/);
+  await assert.rejects(recordDoorCode({ id: owner.id, role: "HOUSEKEEPING" }, first, options), /FORBIDDEN/);
+  await recordDoorCode(owner, first, options);
+  assert.equal(await guestAccess(first.id, new Date(+first.startAt + 1000)), null);
+  await assert.rejects(recordDoorCode(owner, second, { ...options, version: second.version }), /PIN_REUSED/);
+  const latest = () => database.booking.findUniqueOrThrow({ where: { id: first.id } });
+  await verifyGuest(owner, first, (await latest()).version);
+  assert.equal(await guestAccess(first.id, new Date(+first.startAt - 1)), null);
+  assert.equal((await guestAccess(first.id, new Date(+first.startAt + 1)))?.code, pin);
+  assert.equal(await guestAccess(first.id, first.endAt), null);
+  await recordDoorCode(owner, first, { ...options, version: (await latest()).version, pin: replacement });
+  const stored = await database.accessGrant.findUniqueOrThrow({ where: { bookingId: first.id } });
+  assert.notEqual(stored.secret, replacement);
+  assert.equal((await guestAccess(first.id, new Date(+first.startAt + 1)))?.code, replacement);
+  await revokeDoorCode(owner, first, (await latest()).version, false);
+  assert.equal(await guestAccess(first.id, new Date(+first.startAt + 1)), null);
+  await assert.rejects(recordDoorCode(owner, second, { ...options, version: second.version, pin: replacement }), /PIN_REUSED/);
+  const events = await database.auditEvent.findMany({ where: { entityId: first.id, action: { startsWith: "access.manual_" } } });
+  assert.equal(events.length, 3);
+  assert.equal(JSON.stringify(events).includes(replacement), false);
 });
