@@ -7,10 +7,10 @@ const shop = z.object({ success: z.literal(true), shop: z.object({ id, currency:
 const history = z.object({ success: z.literal(true), data: z.array(z.unknown()) });
 
 // POS requires a query credential. Never forward redirects, errors, URLs or raw responses.
-export async function checkPancake(shopId: string, key: string, send = fetch) {
+function shopReader(shopId: string, key: string, send: typeof fetch) {
   id.parse(shopId);
   if (!key.trim() || key.startsWith("pos_user_")) throw new Error("SHOP_KEY_REQUIRED");
-  async function get(path: string) {
+  return async function get(path: string) {
     const url = new URL("https://pos.pages.fm/api/v1/shops/" + shopId + path);
     url.searchParams.set("api_key", key);
     try {
@@ -21,13 +21,26 @@ export async function checkPancake(shopId: string, key: string, send = fetch) {
       if (error instanceof Problem) throw new Error("POS_HTTP_" + error.status);
       throw new Error("POS_UNAVAILABLE");
     }
-  }
+  };
+}
+
+async function paymentHistory(get: ReturnType<typeof shopReader>) {
+  const payments = history.safeParse(await get("/payment_accounts/get_payment_histories"));
+  if (!payments.success) throw new Error("HISTORY_UNVERIFIED");
+  return payments.data.data;
+}
+
+export async function readPancakeHistory(shopId: string, key: string, send = fetch) {
+  return paymentHistory(shopReader(shopId, key, send));
+}
+
+export async function checkPancake(shopId: string, key: string, send = fetch) {
+  const get = shopReader(shopId, key, send);
   const info = shop.safeParse(await get(""));
   if (!info.success || info.data.shop.id !== shopId) throw new Error("SHOP_MISMATCH");
   if (info.data.shop.currency !== "VND") throw new Error("CHECK_CURRENCY");
-  const payments = history.safeParse(await get("/payment_accounts/get_payment_histories"));
-  if (!payments.success) throw new Error("HISTORY_UNVERIFIED");
-  return { shopVerified: true, currency: "VND", historyRows: payments.data.data.length };
+  const rows = await paymentHistory(get);
+  return { shopVerified: true, currency: "VND", historyRows: rows.length };
 }
 
 const order = z.object({ shop_id: id, id, updated_at: z.iso.datetime({ offset: true }) });
