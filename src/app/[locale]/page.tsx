@@ -2,20 +2,28 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { MobileBook } from "@/components/mobile-book";
-import { StaySearch } from "@/components/stay-search";
-import { localeFrom, message, type Query } from "@/lib/locale";
-import { searchStay } from "@/modules/booking/search";
-import { hotelPackages, roomTypes } from "@/modules/catalog/catalog";
+import { HomeBooking } from "@/components/home-booking";
+import { localeFrom, message, one, type Query } from "@/lib/locale";
+import { z } from "zod";
+import { bookingSchedule } from "@/modules/booking/availability";
+import { BOOKING_HORIZON, localParts } from "@/modules/booking/time";
+import { bookingSlot } from "@/modules/catalog/settings";
+import { homeRooms } from "@/modules/catalog/catalog";
 import { guestSettings } from "@/modules/catalog/guest-settings";
 import { localPreview } from "@/lib/env";
 
 export default async function Home({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<Query> }) {
   const locale = localeFrom((await params).locale);
-  const [configs, types, hotel] = await Promise.all([hotelPackages(), roomTypes(), guestSettings()]);
+  const query = await searchParams;
+  const now = new Date();
+  const today = localParts(now).date;
+  const max = localParts(new Date(+now + BOOKING_HORIZON)).date;
+  const requested = z.iso.date().safeParse(one(query.date));
+  const date = requested.success && requested.data >= today && requested.data <= max ? requested.data : today;
+  const [rooms, hotel, schedule] = await Promise.all([homeRooms(), guestSettings(), bookingSchedule(date, now)]);
   const t = (vi: string, en: string) => message(locale, vi, en);
   const base = "/" + locale;
   const preview = localPreview();
-  const initial = await searchStay(await searchParams, configs);
   return <>
     <section className="hero outer">
       <Image src="/images/hero.webp" alt="" fill priority sizes="100vw" className="hero-image" />
@@ -24,11 +32,12 @@ export default async function Home({ params, searchParams }: { params: Promise<{
         <p className="eyebrow hero-kicker"><span /> {t("Cần Thơ, Việt Nam", "Can Tho, Vietnam")}</p>
         <h1>{t("Một khoảng riêng", "A moment of your own")}<br /><em>{t("giữa Cần Thơ", "in Cần Thơ")}</em></h1>
         <p className="hero-intro">{t("Chọn một trong ba ca lưu trú tại ELIO.", "Choose from three daily stays at ELIO.")}</p>
-        <Link href="#dat-phong" className="hero-link">{t("Xem phòng trống", "Find availability")} <ArrowDown aria-hidden size={16} /></Link>
+        <Link href="#dat-phong" className="hero-link">{t("Đặt phòng", "Book a room")} <ArrowDown aria-hidden size={16} /></Link>
       </div>
       <p className="hero-caption">{preview ? t("Hình minh họa · Bản xem thử", "Concept image · Preview") : t("Hình minh họa", "Concept image")}</p>
     </section>
-    <StaySearch locale={locale} configs={configs} initial={initial} mode="home" categories={types.map(({ slug, name }) => ({ slug, name }))} />
+    <HomeBooking locale={locale} rooms={rooms} today={today} max={max} initial={schedule}
+      initialRoom={one(query.roomId)} initialSlot={bookingSlot(one(query.package) ?? "")?.code} />
     <section className="stay-guide outer">
       <div className="content">
         <p className="eyebrow eyebrow-line">{t("Hướng dẫn", "Stay guide")}</p>

@@ -1,5 +1,11 @@
 # Trạng thái ELIO HOTEL
 
+## Lịch đặt phòng trên trang chủ
+
+- Nút Đặt phòng ở thẻ phòng đưa khách xuống lịch và đánh dấu phòng tương ứng. Khách chọn ngày, chọn ca và thấy tổng tạm tính ngay trên trang chủ.
+- Lịch đọc trạng thái và giá từ PostgreSQL. Khi ca hết chỗ, giao diện tắt nút tiếp tục cho lựa chọn đó. Trang xác nhận vẫn kiểm tra lại giá và chỗ trước khi giữ phòng.
+- Màn hình nhỏ giữ số tiền và nút tiếp tục ở chân màn hình sau khi chọn ca. Tiêu đề, tên phòng và thông tin đặt phòng dùng Be Vietnam Pro, với cỡ chữ riêng cho màn hình nhỏ.
+
 ## Bản phát hành trên localhost
 
 - Đặt hai phòng theo ba ca cố định. Lịch trên trang chủ so sánh giá và trạng thái từng ca. Các đơn đã lập giữ nguyên dữ liệu.

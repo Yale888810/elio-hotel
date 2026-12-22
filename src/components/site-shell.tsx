@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowUpRight, MessageCircle, UserRound } from "lucide-react";
+import { MessageCircle, UserRound } from "lucide-react";
 import { LanguageSwitch } from "./language-switch";
+import { HeaderBook } from "./mobile-book";
 import { ThemeToggle } from "./theme-toggle";
 import { message, type Locale } from "@/lib/locale";
 import type { GuestSettings } from "@/modules/catalog/guest-settings";
@@ -37,9 +38,7 @@ export function Header({ locale, signedIn }: { locale: Locale; signedIn: boolean
         </div>
       </details> : <Link href={home + "/account"} className="header-account" aria-label={message(locale, "Đăng nhập", "Sign in")}>
         <UserRound size={16} aria-hidden /><span>{message(locale, "Đăng nhập", "Sign in")}</span></Link>}
-      <Link className="button header-book" href={home + "#dat-phong"}>
-        {message(locale, "Đặt phòng", "Book a room")} <ArrowUpRight size={15} aria-hidden />
-      </Link>
+      <HeaderBook locale={locale} />
     </div>
   </header>;
 }

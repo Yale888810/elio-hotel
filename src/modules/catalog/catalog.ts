@@ -20,3 +20,21 @@ export function roomBySlug(slug: string) {
     include: { images: { orderBy: [{ cover: "desc" }, { position: "asc" }] }, roomType: { include: { rates: { where: { kind: "BASE" } } } } },
   });
 }
+
+export async function homeRooms() {
+  const rooms = await db().room.findMany({
+    where: { branchId: BRANCH_ID, enabled: true },
+    orderBy: [{ roomTypeId: "asc" }, { code: "asc" }],
+    select: {
+      id: true, slug: true,
+      roomType: { select: { name: true, slug: true, amenitiesVi: true, amenitiesEn: true } },
+      images: { take: 1, orderBy: [{ cover: "desc" }, { position: "asc" }], select: { id: true } },
+    },
+  });
+  return rooms.map(({ id, slug, roomType, images }) => ({
+    id, slug, name: roomType.name, type: roomType.slug, imageId: images[0]?.id ?? null,
+    amenitiesVi: roomType.amenitiesVi, amenitiesEn: roomType.amenitiesEn,
+  }));
+}
+
+export type HomeRoom = Awaited<ReturnType<typeof homeRooms>>[number];

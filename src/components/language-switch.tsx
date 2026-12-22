@@ -14,12 +14,17 @@ export function LanguageSwitch({ locale }: { locale: Locale }) {
   function switchLanguage(event: MouseEvent<HTMLAnchorElement>) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const form = document.querySelector<HTMLFormElement>("[data-stay-search]");
-    if (!form) return;
-    const selected = new FormData(form);
+    const current = new URL(window.location.href);
     const next = new URL(event.currentTarget.href);
-    for (const name of ["date", "time", "package"]) {
-      const value = selected.get(name);
-      if (typeof value === "string" && value) next.searchParams.set(name, value);
+    if (!form) {
+      next.search = current.search;
+      next.hash = current.hash;
+    } else {
+      const selected = new FormData(form);
+      for (const name of ["date", "time", "package"]) {
+        const value = selected.get(name);
+        if (typeof value === "string" && value) next.searchParams.set(name, value);
+      }
     }
     event.preventDefault();
     window.location.assign(next);

@@ -29,24 +29,18 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
         await screenFits(page);
       }
       await page.goto(home + "?" + query);
-      const choices = page.getByRole("radio");
-      await expect(choices).toHaveCount(3);
-      const fitsLabels = await page.locator(".fixed-slots").evaluate((group) => {
-        const items = [...group.querySelectorAll("label")];
-        const firstRow = items[0].getBoundingClientRect().top;
-        return items.every((item) => {
-          const box = item.getBoundingClientRect();
-          const text = item.querySelector("strong")!.getBoundingClientRect();
-          return Math.abs(box.top - firstRow) <= 1 && text.left >= box.left && text.right <= box.right;
-        });
-      });
+      await page.locator(".hero-link").click();
+      const schedule = page.locator("#dat-phong");
+      await expect(schedule.getByRole("heading", { level: 2 })).toBeInViewport();
+      const choices = schedule.locator(".booking-slot");
+      await expect(choices).toHaveCount(6);
+      const selected = schedule.getByRole("button", { name: /Serein · 22:00/ });
+      await selected.click();
+      await expect(selected).toHaveAttribute("aria-pressed", "true");
+      await expect(schedule.locator(".booking-total")).toContainText(english ? "349,000" : "349.000");
+      await expect(schedule.locator("a.booking-next")).toBeInViewport();
+      const fitsLabels = await choices.evaluateAll((buttons) => buttons.every((button) => button.scrollWidth <= button.clientWidth + 1));
       expect(fitsLabels).toBe(true);
-      await expect(page.locator(".room-slot-list li")).toHaveCount(6);
-      await expect(page.locator('.room-slot-list a[href*="package=OVERNIGHT"]')).toHaveCount(2);
-
-      await choices.last().check();
-      await expect(page).toHaveURL(/package=OVERNIGHT/);
-      await expect(page.locator("#stay-results")).toHaveAttribute("data-stay-ready", "true");
       await screenFits(page);
       await page.screenshot({ path: info.outputPath("dark-home-" + viewport.width + ".png"), fullPage: true, caret: "initial" });
     } finally {
@@ -70,14 +64,14 @@ test("theme follows device and persists across customer, language and staff page
   await expect(page.locator("body")).toHaveCSS("background-color", light);
   await toggle.click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  const contrast = await page.locator(".stay-submit").evaluate((button) => {
+  const contrast = await page.locator(".hero-link").evaluate((button) => {
     const style = getComputedStyle(button);
     const luminance = (color: string) => {
       const channels = color.match(/[0-9.]+/g)?.slice(0, 3).map((part) => Number(part) / 255) ?? [];
       return channels.map((channel) => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4)
         .reduce((sum, channel, index) => sum + channel * [.2126, .7152, .0722][index], 0);
     };
-    const colors = [luminance(style.color), luminance(style.backgroundColor)];
+    const colors = [luminance(style.color), luminance(getComputedStyle(document.body).backgroundColor)];
     return (Math.max(...colors) + .05) / (Math.min(...colors) + .05);
   });
   expect(contrast).toBeGreaterThanOrEqual(4.5);

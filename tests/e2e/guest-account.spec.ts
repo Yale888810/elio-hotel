@@ -123,7 +123,7 @@ test("owner contact settings populate mobile support without covering booking co
     await contactPanel.getByRole("button", { name: "Lưu kênh liên hệ" }).click();
     await expect(contactPanel.getByText("Đã lưu.")).toBeVisible();
     await page.goto("/vi");
-    await page.locator(".faq").first().scrollIntoViewIfNeeded();
+    await page.locator(".faq").first().evaluate((section) => section.scrollIntoView({ block: "start" }));
     const support = page.getByRole("link", { name: "Liên hệ hỗ trợ" });
     const booking = page.getByRole("link", { name: "Chọn giờ lưu trú" });
     await expect(support).toBeVisible();

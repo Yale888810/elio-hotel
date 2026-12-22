@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { Problem } from "@/lib/problem";
-import { bookingSlot, BRANCH_ID, type StayRequest } from "@/modules/catalog/settings";
+import { bookingSlot, BRANCH_ID, BOOKING_SLOTS, type StayRequest } from "@/modules/catalog/settings";
 import { surchargeFor, voucherDiscount } from "./prices";
 import { quotedRate, rateFor } from "@/modules/pricing/pricing";
 import { BOOKING_HORIZON, DAY, localParts, stayWindow, timeSlots } from "./time";
@@ -116,3 +116,18 @@ export async function getQuote(client: Prisma.TransactionClient, roomId: string,
     policyVersion: "hotel-" + config.branch.policyRevision, policyVi: config.branch.policyVi, policyEn: config.branch.policyEn, currency: "VND" as const,
   };
 }
+
+export async function bookingSchedule(date: string, now = new Date()) {
+  const slots = await Promise.all(BOOKING_SLOTS.map(async ({ code, time }) => {
+    try {
+      const schedule = await availability({ date, time, package: code }, now);
+      return { code, rooms: schedule.rooms.map(({ id, available, amount }) => ({ id, available, amount })) };
+    } catch (error) {
+      if (error instanceof Problem && error.code === "INVALID_START") return { code, rooms: null };
+      throw error;
+    }
+  }));
+  return { date, slots };
+}
+
+export type BookingSchedule = Awaited<ReturnType<typeof bookingSchedule>>;

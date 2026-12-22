@@ -14,7 +14,7 @@ Mở http://localhost:3000/vi. Mở PowerShell thứ hai và chạy `npm.cmd run
 ## Quy tắc đặt mới
 
 - Serein và Lumière có các ca 14:00–17:00, 18:00–21:00 và 22:00–12:00 hôm sau theo giờ Việt Nam.
-- Bảng trang chủ hiển thị trạng thái và giá từng ca. Giá thường tạm thời là 199.000đ và 349.000đ cho Serein, 249.000đ và 449.000đ cho Lumière. Owner có thể chỉnh từng ca, cuối tuần và theo ngày.
+- Nút Đặt phòng trên trang chủ đưa khách xuống lịch hai phòng. Khách chọn ngày, chọn ca và xem tổng tiền tạm tính trước khi chuyển sang xác nhận. Lịch đọc trạng thái và giá từng ca từ PostgreSQL. Giá thường tạm thời là 199.000đ và 349.000đ cho Serein, 249.000đ và 449.000đ cho Lumière. Owner có thể chỉnh từng ca, cuối tuần và theo ngày.
 - Một đặt phòng cho một ca và một phòng. Giới hạn 30 ngày, tối đa 10 phút giữ chỗ. Đơn ca cố định đang hoạt động cần nhân viên hỗ trợ đổi lịch. Ngày giờ, giá đã ghi và dữ liệu phòng cũ được giữ. Migration ẩn ba phòng mẫu dư khỏi bán mới.
 - Trang test hiển thị ảnh minh họa. Chủ khách sạn cung cấp ảnh thật, kênh liên hệ đang hoạt động và chính sách trước khi mở bán.
 

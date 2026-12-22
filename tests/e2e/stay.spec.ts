@@ -46,7 +46,7 @@ for (const width of [360, 390, 768, 1440, 1920]) {
     if (width === 390) {
       const shortcut = page.getByRole("link", { name: "Chọn giờ lưu trú" });
       await expect(shortcut).toBeHidden();
-      await page.locator(".faq").scrollIntoViewIfNeeded();
+      await page.locator(".faq").evaluate((section) => section.scrollIntoView({ block: "start" }));
       await expect(shortcut).toBeVisible();
       await shortcut.click();
       await expect(shortcut).toBeHidden();
@@ -54,37 +54,71 @@ for (const width of [360, 390, 768, 1440, 1920]) {
   });
 }
 
-test("mobile search and language change preserve the dates and package", async ({ page }) => {
+test("room booking jumps to the shared calendar and shows the bill before review", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/vi");
-  await expect(page.locator("[data-stay-search]")).toHaveAttribute("data-enhanced", "true");
-  const datePicker = page.getByRole("button", { name: /^Ngày nhận phòng/ });
-  await datePicker.click();
-  const calendar = page.getByRole("dialog", { name: "Ngày nhận phòng" });
-  await expect(calendar).toBeVisible();
-  const day = calendar.locator('[data-day="' + date + '"]');
-  for (let offset = 0; offset < 3 && await day.count() === 0; offset++) {
-    await calendar.getByRole("button", { name: "Tháng sau" }).click();
+  await page.goto("/vi?date=" + date);
+  const book = page.getByRole("link", { name: "Đặt phòng Elio Lumière" });
+  await book.click();
+  await expect(page).toHaveURL(/#dat-phong$/);
+  const schedule = page.getByRole("region", { name: "Lịch đặt phòng" });
+  await expect(schedule.getByRole("heading", { name: "Lịch đặt phòng" })).toBeInViewport();
+  const bill = schedule.getByRole("complementary", { name: "Chi tiết đặt phòng" });
+  await expect(bill).toContainText("Chọn một ca của Elio Lumière");
+  await expect(bill.getByRole("button", { name: "Tiếp tục đặt" })).toBeDisabled();
+
+  const evening = schedule.getByRole("button", { name: /Lumière · 18:00/ });
+  await evening.click();
+  await expect(evening).toHaveAttribute("aria-pressed", "true");
+  await expect(bill).toContainText("249.000");
+  const overnight = schedule.getByRole("button", { name: /Lumière · 22:00/ });
+  await overnight.click();
+  await expect(evening).toHaveAttribute("aria-pressed", "false");
+  await expect(bill).toContainText("449.000");
+  await expect(bill).toContainText("hôm sau");
+  await expect(bill.getByRole("link", { name: "Tiếp tục đặt" })).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("mobile-booking-summary.png"), caret: "initial" });
+
+  await page.getByRole("link", { name: "English", exact: true }).click();
+  const translated = page.getByRole("complementary", { name: "Your stay" });
+  await expect(translated).toContainText("449,000");
+  await expect(page.getByRole("button", { name: /Lumière · 22:00/ })).toHaveAttribute("aria-pressed", "true");
+  await translated.getByRole("link", { name: "Continue booking" }).click();
+  await expect(page).toHaveURL(/\/en\/book\?date=.*package=OVERNIGHT&roomId=room-201/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Review your stay");
+  await expect(page.getByRole("region", { name: "Stay details" })).toContainText("449,000");
+});
+
+test("switching dates clears the bill and the calendar prevents a newly blocked booking", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const tomorrow = localParts(new Date(+localStart(date, "00:00") + DAY)).date;
+  await page.goto("/vi?date=" + date + "#dat-phong");
+  const first = page.getByRole("button", { name: /Serein · 14:00/ });
+  await first.click();
+  const bill = page.getByRole("complementary", { name: "Chi tiết đặt phòng" });
+  await expect(bill).toContainText("199.000");
+  const dateButton = page.getByRole("button", { name: /^Ngày nhận phòng/ });
+  await dateButton.click();
+  await page.getByRole("dialog", { name: "Ngày nhận phòng" }).locator('[data-day="' + tomorrow + '"]').click();
+  await expect(dateButton).toBeFocused();
+  await expect(page).toHaveURL(new RegExp("date=" + tomorrow));
+  await expect(bill.getByRole("button", { name: "Tiếp tục đặt" })).toBeDisabled();
+
+  await first.click();
+  const startAt = localStart(tomorrow, "14:00");
+  const endAt = localStart(tomorrow, "17:00");
+  const block = await database.occupancy.create({
+    data: { roomId: "room-101", kind: "MAINTENANCE", startAt, endAt, blockedTo: endAt },
+  });
+  try {
+    await expect(first).toBeDisabled({ timeout: 18000 });
+    await expect(first).toContainText("Hết chỗ");
+    await expect(bill.getByRole("button", { name: "Tiếp tục đặt" })).toBeDisabled();
+    await page.getByRole("button", { name: /Lumière · 14:00/ }).click();
+    await expect(bill).toContainText("249.000");
+    await page.locator("#dat-phong").screenshot({ path: info.outputPath("desktop-booking-calendar.png") });
+  } finally {
+    await database.occupancy.delete({ where: { id: block.id } });
   }
-  await day.click();
-  await expect(datePicker).toBeFocused();
-  await expect(page).toHaveURL(new RegExp("date=" + date));
-  await expect(calendar).toBeHidden();
-  await page.getByRole("radio", { name: /22:00/ }).check();
-  await expect(page).toHaveURL(/package=OVERNIGHT/);
-  await page.getByRole("link", { name: "English", exact: true }).click();
-  await expect(page.getByRole("button", { name: /^Arrival date/ })).toContainText(date.split("-").reverse().join("/"));
-  await expect(page.getByRole("radio", { name: /22:00/ })).toBeChecked();
-  await expect(page.locator("[data-stay-search]")).toHaveAttribute("data-enhanced", "true");
-  await page.getByRole("link", { name: "Tiếng Việt", exact: true }).click();
-  await page.getByRole("button", { name: "Xem phòng trống" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tìm phòng nghỉ");
-  await expect(page.locator(".room-row")).toHaveCount(2);
-  await page.getByRole("link", { name: "English", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find your room");
-  await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByRole("button", { name: /^Arrival date/ })).toContainText(date.split("-").reverse().join("/"));
-  await expect(page.getByRole("radio", { name: /22:00/ })).toBeChecked();
 });
 
 test("desktop calendar popover supports arrow navigation, dismissal and focus restoration", async ({ page }, info) => {
