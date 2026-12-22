@@ -1,5 +1,7 @@
 # Elio Hotel
 
+[Kiểm tra Pancake POS trên localhost](docs/PANCAKE.md)
+
 Website đặt phòng theo giờ của Elio Hotel tại Cần Thơ. Bản nghiệm thu chạy trên PostgreSQL, có lịch chọn ngày, bảng chọn giờ, đăng nhập Google cho khách, quản lý PIN có hỗ trợ và liên hệ cấu hình từ trang quản trị. Xem [REVIEW-HANDOFF.md](REVIEW-HANDOFF.md) để biết bằng chứng và phần chờ nghiệm thu thực tế.
 
 ## Chạy trên Windows PowerShell

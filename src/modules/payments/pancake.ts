@@ -1,0 +1,51 @@
+import { z } from "zod";
+import { equalsSecret, sha256 } from "@/lib/security";
+import { Problem } from "@/lib/problem";
+
+const id = z.union([z.int().positive(), z.string().regex(/^[1-9]\d{0,18}$/)]).transform(String);
+const shop = z.object({ success: z.literal(true), shop: z.object({ id, currency: z.string() }) });
+const history = z.object({ success: z.literal(true), data: z.array(z.unknown()) });
+
+// POS requires a query credential. Never forward redirects, errors, URLs or raw responses.
+export async function checkPancake(shopId: string, key: string, send = fetch) {
+  id.parse(shopId);
+  if (!key.trim() || key.startsWith("pos_user_")) throw new Error("SHOP_KEY_REQUIRED");
+  async function get(path: string) {
+    const url = new URL("https://pos.pages.fm/api/v1/shops/" + shopId + path);
+    url.searchParams.set("api_key", key);
+    try {
+      const res = await send(url, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10000) });
+      if (!res.ok) throw new Problem("SERVER_ERROR", res.status);
+      return await res.json() as unknown;
+    } catch (error) {
+      if (error instanceof Problem) throw new Error("POS_HTTP_" + error.status);
+      throw new Error("POS_UNAVAILABLE");
+    }
+  }
+  const info = shop.safeParse(await get(""));
+  if (!info.success || info.data.shop.id !== shopId) throw new Error("SHOP_MISMATCH");
+  if (info.data.shop.currency !== "VND") throw new Error("CHECK_CURRENCY");
+  const payments = history.safeParse(await get("/payment_accounts/get_payment_histories"));
+  if (!payments.success) throw new Error("HISTORY_UNVERIFIED");
+  return { shopVerified: true, currency: "VND", historyRows: payments.data.data.length };
+}
+
+const order = z.object({ shop_id: id, id, updated_at: z.iso.datetime({ offset: true }) });
+const notification = z.union([z.object({ data: z.object({ record: order }) }).transform(v => v.data.record), order]);
+
+export function verifyPancake(headers: Headers, secret: string) {
+  if (!/^[a-f0-9]{64}$/i.test(secret)) throw new Problem("NOT_FOUND", 404);
+  if (!equalsSecret(headers.get("x-elio-pancake") ?? "", secret)) throw new Problem("FORBIDDEN", 403);
+}
+
+// Orders can be edited manually. Never treat this notification as a bank receipt.
+export function orderObservation(payload: unknown, shopId: string) {
+  const record = notification.parse(payload);
+  if (record.shop_id !== id.parse(shopId)) throw new Problem("FORBIDDEN", 403);
+  const entityId = sha256("pancake:" + shopId + ":" + record.id);
+  const updatedAt = new Date(record.updated_at).toISOString();
+  const digest = sha256(entityId + ":" + updatedAt);
+  const eventId = [digest.slice(0,8), digest.slice(8,12), "8" + digest.slice(13,16),
+    "a" + digest.slice(17,20), digest.slice(20,32)].join("-");
+  return { id: eventId, entityId, action: "PANCAKE_ORDER_OBSERVED", detail: { updatedAt } };
+}

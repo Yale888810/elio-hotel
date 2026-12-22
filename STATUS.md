@@ -1,5 +1,10 @@
 # Trạng thái ELIO HOTEL
 
+## Pancake POS trên localhost
+
+- Nhánh `feature/payment-pancake` kiểm tra quyền đọc shop và lịch sử giao dịch, nhận thông báo đơn hàng thử. Chưa kiểm chứng dữ liệu thật, QR theo booking hoặc báo có của ngân hàng.
+- Chưa bật thanh toán Pancake. Xem [hướng dẫn kiểm tra](docs/PANCAKE.md).
+
 ## Mốc tài khoản khách và nhận phòng thủ công
 
 - Trang chọn thời gian dùng lịch tùy chỉnh, popover desktop và bảng giờ dạng bottom sheet trên mobile. Chọn ngày, giờ và gói vẫn cập nhật báo giá, giờ trả và phòng trống tại chỗ.

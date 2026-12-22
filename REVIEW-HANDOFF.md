@@ -1,5 +1,7 @@
 # ELIO HOTEL · Hồ sơ review kỹ thuật
 
+Nhánh Pancake chỉ kiểm tra quyền đọc và ghi nhận sự kiện đơn thử. Xem [phạm vi và giới hạn](docs/PANCAKE.md). Chạy `npm.cmd run test:integration --` với PostgreSQL test đã chuẩn bị để kiểm tra lại.
+
 ## Mốc tài khoản, chọn giờ và nhận phòng thủ công
 
 SHA chức năng `5c2954a3173a4661c4e5bc661515862831db0f0d`. SHA code bàn giao `fd2bbd437b48524a4964b02d4de16560a08c2c4d` cập nhật tiêu đề checkout sau khi thanh toán. [Diff của mốc này](https://github.com/Yale888810/elio-hotel/compare/35ceb7dd907cb39fd818d5740787072db2ac5d3b...fd2bbd437b48524a4964b02d4de16560a08c2c4d)
