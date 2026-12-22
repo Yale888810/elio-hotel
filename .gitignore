@@ -30,3 +30,4 @@ pgpass.conf
 *.pfx
 *.sqlite
 *.sqlite3
+.next-pancake/

@@ -1,26 +1,29 @@
-# Pancake POS trên localhost
+# Pancake POS trên ELIO
 
-Giữ nguyên PAYMENT_PROVIDER. Chức năng dưới đây không tạo đơn POS, không tạo QR và không xác nhận thanh toán.
+## Chạy thử trên Windows
 
-## Kiểm tra quyền truy cập
+Dùng Node 24 và PostgreSQL local. Từ thư mục dự án, mở môi trường thử bằng lệnh dưới đây. Lệnh khởi tạo dữ liệu mẫu trên database riêng `elio_pancake_preview_test` và chạy web ở cổng 3106.
 
-1. Chủ shop cấp [khóa riêng cho cửa hàng](https://pos.pancake.vn/developers/api/authentication) với quyền tối thiểu để đọc thông tin shop và lịch sử thanh toán. Không dùng khóa cấp tài khoản.
-2. Đặt PANCAKE_SHOP_ID và PANCAKE_API_KEY trong .env cục bộ. Không đưa khóa vào lệnh, ảnh hoặc log. Tránh bật log HTTP vì POS yêu cầu khóa trên URL.
-3. Chạy `npm.cmd run pancake:check` từ thư mục dự án với Node 24. Lệnh gọi hai GET theo [Open API](https://pos.pancake.vn/developers/api/llms-full.txt). Chỉ in kết quả khớp shop, loại tiền VND và số dòng trả về. Kết quả thành công chưa xác minh liên kết ngân hàng.
+```powershell
+npm.cmd run pancake:preview
+```
 
-## Kiểm thử webhook
+1. Mở [ELIO Pancake thử](http://localhost:3106/vi). Chọn ngày, phòng, ca và dùng thông tin khách mẫu để giữ phòng.
+2. Checkout hiển thị QR, số tiền và mã đơn. QR mã hóa văn bản thử nghiệm, chỉ chứa mã đơn và số tiền mẫu. Giữ tab checkout mở.
+3. Trong PowerShell thứ hai, từ cùng thư mục dự án, dùng mã đơn và số tiền hiện trên trang. Lệnh sau gửi báo có mô phỏng qua loopback. Thay các giá trị mẫu bằng thông tin của lượt giữ đang mở.
 
-Đặt PANCAKE_WEBHOOK_SECRET bằng 32 byte ngẫu nhiên mã hóa hex, khác API key. Trong dev local, POST /api/payments/pancake yêu cầu header X-Elio-Pancake. Kiểm thử bằng `node_modules\.bin\tsx.cmd --env-file=.env --test tests/integration/pancake.test.ts` trên database test riêng.
+```powershell
+npm.cmd run pancake:receive -- ELIO0123456789ABCDEF 199000
+```
 
-Dữ liệu mẫu giả định đơn nằm trong data.record hoặc ở gốc, gồm id, shop_id, updated_at theo ISO có múi giờ. Cần xác minh bằng mẫu thật đã che thông tin. Chỉ lưu dấu nhận diện đã băm và thời điểm cập nhật vào nhật ký. [Pancake yêu cầu HTTPS công khai](https://pos.pancake.vn/developers/api/webhooks) để gửi từ bên ngoài. Endpoint hiện chỉ bật khi chạy local, chưa mở đường dẫn ra Internet.
+4. Checkout tự đổi từ **Đang giữ phòng** sang **Đã xác nhận mô phỏng**. Lượt giữ sai mã, sai số tiền hoặc quá hạn chuyển báo có vào hàng chờ đối soát. Một giao dịch được ghi nhận tối đa một lần.
 
-## Điều kiện trước khi bật thu tiền
+Môi trường thử chỉ chạy với ứng dụng local và PostgreSQL loopback có tên kết thúc bằng `_test`. Token nhận báo có nằm trong `.local` và dùng riêng cho fixture. Chạy Playwright với `$env:ELIO_E2E_MODE='pancake'` và `npm.cmd run test:e2e` để kiểm tra QR riêng theo đơn, trường hợp sai mã hoặc sai số tiền, gửi lặp và việc checkout tự cập nhật.
 
-Xác minh cách tạo QR theo đơn trên website riêng và đối chiếu báo có do ngân hàng xác nhận với mã giao dịch duy nhất, tài khoản QR, mã booking, tiền VND và hạn giữ chỗ. Kiểm thử sai số tiền, nhầm đơn, quá hạn, thao tác sửa đơn và gửi lặp. Giữ nguyên trạng thái khi thiếu bằng chứng. Chưa cho phép phát PIN theo sự kiện đơn POS.
+## API Pancake thật
 
+Lệnh `npm.cmd run pancake:check` dùng khóa riêng của shop có quyền đọc thông tin cửa hàng và lịch sử. Kết quả trên máy ELIO xác nhận shop VND và trả về 0 dòng lịch sử. Khóa nằm trong `.env` cục bộ. [Xác thực Pancake Open API](https://pos.pancake.vn/developers/api/authentication)
 
-## Kiểm tra cửa hàng ELIO
+Pancake công bố QR tự động cho Webcake Storefront. Open API tài chính có endpoint đọc lịch sử nhưng ví dụ chỉ có mảng rỗng. Webhook `orders` được gửi khi tạo hoặc sửa đơn, kể cả thao tác nhân viên. Endpoint nhận sự kiện đơn hiện chỉ ghi nhật ký. [QR tự động trong Webcake](https://docs.pancake.biz/webcake/st-f6/st-p4/st-s1?lang=vi) · [Lịch sử giao dịch](https://pos.pancake.vn/developers/api/transaction) · [Webhook Open API](https://pos.pancake.vn/developers/api/webhooks)
 
-API xác nhận đúng cửa hàng VND và trả về 0 dòng lịch sử trong lượt kiểm tra tại máy. Trang quản trị hiển thị đối tác Techcombank đang hoạt động. Hộp cấu hình QR đồng thời hiển thị nút ghi đã tạm ngừng thanh toán QR. Cần chủ shop xác nhận ý nghĩa trạng thái đó với Pancake trước khi bật thu tiền. Tab Tích hợp của QR liệt kê email và Telegram. Cần Pancake xác nhận riêng chức năng tạo QR theo đơn qua API và nguồn dữ liệu báo có có thể đối chiếu.
-
-Nếu chưa xác minh được, dùng phương án nhân viên kiểm tra báo có trong tài khoản được cấp quyền rồi ghi nhận trạng thái từ trang quản trị. Bảng QR của cửa hàng không được gắn vào checkout ELIO khi chưa có quy trình đối soát. Khi chọn phương án manual, cần duyệt nội dung hướng dẫn nhận tiền cho khách trước khi mở nhận đặt.
+Để nghiệm thu thanh toán thật, cần Pancake cung cấp luồng tạo QR Techcombank có số tiền và mã riêng cho booking trên website ELIO cùng mẫu báo có từ ngân hàng. Mẫu cần có định danh giao dịch duy nhất, tài khoản QR, mã đối soát, số tiền VND, chiều giao dịch và thời điểm. Có thể dùng sandbox chính thức hoặc dữ liệu mẫu đã che thông tin. Nếu dùng webhook, cần thêm cách xác thực và thử gửi lặp. Nếu dùng API lịch sử, cần biết quy tắc phân trang và thời điểm giao dịch xuất hiện. Sau khi có tài liệu, kiểm tra nguồn dữ liệu rồi mới mở luồng thu tiền.

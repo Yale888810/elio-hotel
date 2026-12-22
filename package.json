@@ -23,7 +23,9 @@
     "db:test:prepare": "tsx --env-file=.env scripts/test-database.ts",
     "staff:set-mfa": "tsx --env-file=.env scripts/set-staff-mfa.ts",
     "db:backup-local": "tsx --env-file=.env scripts/backup-local.ts",
-    "test:production": "tsx --env-file=.env tests/production-smoke.ts"
+    "test:production": "tsx --env-file=.env tests/production-smoke.ts",
+    "pancake:preview": "tsx --env-file=.env scripts/pancake-sandbox.ts preview",
+    "pancake:receive": "tsx --env-file=.env scripts/pancake-sandbox.ts receive"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "5.3.1",
@@ -35,6 +37,7 @@
     "next": "16.5.3",
     "otpauth": "9.6.0",
     "pg": "8.23.1",
+    "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sharp": "0.35.6",
@@ -45,6 +48,7 @@
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "24.19.5",
     "@types/pg": "8.23.1",
+    "@types/qrcode": "1.5.6",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "eslint": "9.39.5",

@@ -22,14 +22,16 @@ function Transfer({ details, locale }: { details: NonNullable<GuestView["payment
     }
   }
   return <div className="transfer-panel">
-    <Image src={details.qr} width={220} height={220} unoptimized alt={t("Mã QR chuyển khoản", "Bank transfer QR")} />
+    {"sandbox" in details && <p className="notice">{t("QR thử nghiệm Pancake. Mã này chỉ chứa mã đơn và số tiền mẫu.", "Pancake test QR. It contains a sample order reference and amount.")}</p>}
+    <Image src={details.qr} width={220} height={220} unoptimized alt={"sandbox" in details ? t("Mã QR thử nghiệm của đơn", "Test QR for this booking") : t("Mã QR chuyển khoản", "Bank transfer QR")} />
     <dl>
       <div><dt>{t("Ngân hàng", "Bank")}</dt><dd>{details.bank}</dd></div>
-      <div><dt>{t("Số tài khoản", "Account number")}</dt><dd>{details.account} <button type="button" className="text-link" onClick={() => void copy(details.account, t("số tài khoản", "account number"))}>{t("Sao chép", "Copy")}</button></dd></div>
+      {"amount" in details && typeof details.amount === "number" && <div><dt>{t("Số tiền thử", "Test amount")}</dt><dd>{money(details.amount, locale)}</dd></div>}
+      <div><dt>{"sandbox" in details ? t("Tài khoản thử", "Test recipient") : t("Số tài khoản", "Account number")}</dt><dd>{details.account} <button type="button" className="text-link" onClick={() => void copy(details.account, t("số tài khoản", "account number"))}>{t("Sao chép", "Copy")}</button></dd></div>
       <div><dt>{t("Nội dung", "Transfer reference")}</dt><dd><code>{details.code}</code> <button type="button" className="text-link" onClick={() => void copy(details.code, t("nội dung", "reference"))}>{t("Sao chép", "Copy")}</button></dd></div>
     </dl>
     {copied && <p role="status" className="form-toast">{copied}</p>}
-    <p className="notice">{t("Nếu đã chuyển khoản, vui lòng chờ đối soát trước khi thực hiện thêm giao dịch.", "If you already transferred, wait for reconciliation before sending another payment.")}</p>
+    <p className="notice">{"sandbox" in details ? t("Đang chờ báo có mô phỏng từ terminal. Trang sẽ tự cập nhật.", "Waiting for a simulated credit from the terminal. This page updates automatically.") : t("Nếu đã chuyển khoản, vui lòng chờ đối soát trước khi thực hiện thêm giao dịch.", "If you already transferred, wait for reconciliation before sending another payment.")}</p>
   </div>;
 }
 
@@ -148,6 +150,7 @@ export function CheckoutPanel({ locale, initial }: { locale: Locale; initial: Gu
       <section className="checkout-panel">
         <h2 role="status">{title}</h2>
         <p className="muted">{paid ? t("Mã đặt phòng", "Booking reference") : t("Mã lượt giữ", "Hold reference")} <code className="break-all">{booking.id}</code></p>
+        {booking.pancakeSandbox && <p className="notice">{t("Môi trường thử Pancake · Không chuyển tiền.", "Pancake test environment · Do not transfer money.")}</p>}
         {booking.simulatedWebhook && <p className="notice">{t("Thanh toán mô phỏng bằng webhook SePay. Không chuyển tiền.", "SePay webhook simulation. Do not send money.")}</p>}
         {active && <>
           <p className="countdown" aria-label={t("Thời gian giữ còn lại", "Time remaining")}>{countdown}</p>

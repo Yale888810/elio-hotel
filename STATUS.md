@@ -1,5 +1,11 @@
 # Trạng thái ELIO HOTEL
 
+## QR và đối soát Pancake trên localhost
+
+- Checkout thử tạo QR riêng theo mã đơn và số tiền, nhận báo có mô phỏng rồi tự cập nhật. Preview chạy ở cổng 3106 với database riêng.
+- Báo có sai được lưu để đối soát. Báo có gửi lặp chỉ ghi một lần. Sự kiện chỉnh đơn Pancake chỉ ghi nhật ký.
+- QR Techcombank thật chờ Pancake xác nhận hợp đồng API cho website riêng và cung cấp mẫu báo có. [Hướng dẫn thử](docs/PANCAKE.md)
+
 ## Combo nhiều ca và bộ ảnh trang chủ
 
 - Khách chọn một hoặc nhiều ca liền nhau cho cùng phòng và ngày. Combo đủ ba ca giảm 10% tạm thời, hiển thị giá gốc, giá sau giảm và khoản tiết kiệm.
