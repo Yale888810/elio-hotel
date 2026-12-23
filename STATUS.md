@@ -1,5 +1,12 @@
 # Trạng thái ELIO HOTEL
 
+## QR động Techcombank qua Pancake POS
+
+- Checkout ELIO tạo một đơn POS cho mỗi lượt giữ, mở Payment Link và cập nhật trạng thái từ worker. Khoản thu lệch điều kiện vào hàng đối soát của owner.
+- Đã xác minh shop ELIO tạo được đơn thử và trang Pancake hiển thị Techcombank QR động với 2.000đ. Bản kiểm thử chạy trên `elio_pancake_dynamic_test` ở cổng 3107. Giá thử chỉ nằm trong database đó.
+- Ngày 23/12/2026, chủ khách sạn chuyển 2.000đ qua QR động của đơn thử. Pancake trả báo có kèm mã đơn tùy chỉnh. ELIO xác nhận `PAID`, ghi đúng một lần khi đọc lại và xử lý email xác nhận cục bộ. [Hồ sơ nghiệm thu Pancake](docs/PANCAKE.md)
+- 12 unit, 15 tích hợp PostgreSQL, 22 kịch bản Chromium, lint, typecheck và build đạt. Checkout mới đã kiểm tra trên desktop và hai kích thước điện thoại. Vẫn cần nghiệm thu email theo domain, PIN trên khóa thật và triển khai hosting trước khi mở bán.
+
 ## Chuẩn bị mở website và vận hành admin
 
 - Owner có lối tắt vào lịch, mã nhận phòng, voucher và đối soát. Dashboard hiển thị hàng đợi email và số thư đang chờ thử lại.

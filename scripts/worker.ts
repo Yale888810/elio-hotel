@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { processAccessJob } from "@/modules/operations/access";
 import { processBookingMail } from "@/modules/mail/booking-mail";
 import { expireHolds } from "@/modules/booking/holds";
+import { pancakeMode, syncPancakePayments } from "@/modules/payments/pancake-checkout";
 
 const stop = new AbortController();
 process.once("SIGINT", () => stop.abort());
@@ -24,7 +25,19 @@ async function run() {
     }
     await sleep(15_000, undefined, { signal: stop.signal }).catch(() => undefined);
   }
-  await db().$disconnect();
 }
 
-void run();
+async function payments() {
+  if (!pancakeMode()) return;
+  while (!stop.signal.aborted) {
+    try {
+      await syncPancakePayments();
+    } catch (error) {
+      const code = error instanceof Error && /^POS_[A-Z\d_]+$/.test(error.message) ? error.message : "PANCAKE_SYNC_FAILED";
+      console.error(code);
+    }
+    await sleep(5000, undefined, { signal: stop.signal }).catch(() => undefined);
+  }
+}
+
+void Promise.all([run(), payments()]).finally(() => db().$disconnect());

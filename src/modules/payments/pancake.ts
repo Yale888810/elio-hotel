@@ -10,17 +10,59 @@ const history = z.object({ success: z.literal(true), data: z.array(z.unknown()) 
 function shopReader(shopId: string, key: string, send: typeof fetch) {
   id.parse(shopId);
   if (!key.trim() || key.startsWith("pos_user_")) throw new Error("SHOP_KEY_REQUIRED");
-  return async function get(path: string) {
+  return async function request(path: string, options?: Pick<RequestInit, "method" | "body">) {
     const url = new URL("https://pos.pages.fm/api/v1/shops/" + shopId + path);
     url.searchParams.set("api_key", key);
     try {
-      const res = await send(url, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10000) });
+      const res = await send(url, { ...options, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10000),
+        headers: options?.body ? { "Content-Type": "application/json" } : undefined,
+      });
       if (!res.ok) throw new Problem("SERVER_ERROR", res.status);
       return await res.json() as unknown;
     } catch (error) {
       if (error instanceof Problem) throw new Error("POS_HTTP_" + error.status);
       throw new Error("POS_UNAVAILABLE");
     }
+  };
+}
+
+export const pancakeId = id;
+export const pancakeOrderId = z.union([id, z.string().regex(/^ELIO[A-F0-9]{16}$/)]);
+
+export function pancakePaymentLink(value: string) {
+  const url = new URL(value);
+  if (url.protocol !== "https:" || url.username || url.password || url.port
+    || !["pke.gg", "order.pke.gg"].includes(url.hostname)) throw new Error("POS_LINK_UNVERIFIED");
+  return url.href;
+}
+
+export function pancakeOrders(shopId: string, key: string, send = fetch) {
+  const request = shopReader(shopId, key, send);
+  const envelope = z.object({ success: z.literal(true), data: z.unknown() });
+  const record = z.object({ id: pancakeOrderId, shop_id: id, status: z.int(), cod: z.int(), note: z.string().nullish(),
+    payment_link: z.string().nullish() });
+  function verify(payload: unknown) {
+    const data = record.parse(envelope.parse(payload).data);
+    if (data.shop_id !== shopId) throw new Error("SHOP_MISMATCH");
+    return data;
+  }
+  return {
+    async create(input: { amount: number; item: string; code: string; warehouseId: string }) {
+      const body = {
+        shop_id: Number(shopId), status: 0, bill_full_name: "ELIO HOTEL",
+        received_at_shop: true, warehouse_id: z.uuid().parse(input.warehouseId),
+        shipping_fee: 0, total_discount: 0, cash: 0, custom_id: input.code, note: input.code,
+        items: [{ one_time_product: true, quantity: 1, variation_info: {
+          name: input.item, retail_price: z.int().positive().parse(input.amount), weight: 0,
+        } }],
+      };
+      return verify(await request("/orders", { method: "POST", body: JSON.stringify(body) })).id;
+    },
+    async details(orderId: string) {
+      const order = verify(await request("/orders/" + pancakeOrderId.parse(orderId)));
+      if (order.id !== orderId) throw new Error("POS_ORDER_MISMATCH");
+      return order;
+    },
   };
 }
 

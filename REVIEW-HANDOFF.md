@@ -2,6 +2,13 @@
 
 Bản trên nhánh `release/next` dùng hai phòng và ba ca cố định. Xem [tiêu chí và kết quả nghiệm thu](docs/RELEASE-CHECKLIST.md) cho bản này. Các mốc bên dưới ghi lại cấu hình và kết quả trước khi thay đổi nghiệp vụ đặt phòng.
 
+## Mốc QR động Techcombank
+
+- Kiểm tra trên cửa hàng ELIO thật, với booking giá 2.000đ trên DB test riêng. Checkout tạo đơn, đọc Payment Link, xác nhận số tiền trên trang Pancake và mở QR Techcombank theo đơn.
+- Chủ khách sạn quét QR và chuyển 2.000đ từ ứng dụng ngân hàng. API trả báo có đúng tài khoản. Quan sát thấy `order.id` là ID nội bộ, còn `order.custom_id` là mã đã dùng khi tạo đơn. Sau khi sửa ánh xạ và chạy lại đối soát, ELIO ghi `PAID` và đọc lặp chỉ tạo một khoản thu. Worker xử lý email xác nhận cục bộ. PIN thử vẫn dùng quy trình xác minh và thời hạn có sẵn.
+- Owner có danh sách liên kết đơn Pancake và hàng đợi khoản thu cần xem lại. Cần review cách giữ chỗ khi POST sang POS thiếu phản hồi, giới hạn danh sách lịch sử từ nhà cung cấp, và xử lý khoản thu sau khi phòng được giải phóng.
+- Đã chạy lint, typecheck, build, 12 unit, 15 tích hợp và 22 kịch bản Chromium. Checkout mới được kiểm tra trên desktop và layout iPhone 13, Pixel 7. [Luồng và cách tái hiện](docs/PANCAKE.md)
+
 ## Mốc dashboard và email giao dịch
 
 | Hạng mục | Kết quả |

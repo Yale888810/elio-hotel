@@ -5,7 +5,7 @@ import { audit, queueAccess } from "@/modules/operations/audit";
 import { expireRoom, lockRoom } from "@/modules/booking/holds";
 
 export type Receipt = {
-  provider: "mock" | "sepay" | "manual" | "pancake-sandbox" | "pancake-rehearsal"; reference: string; amount: number; at: Date; actorId?: string; reason?: string;
+  provider: "mock" | "sepay" | "manual" | "pancake-sandbox" | "pancake-rehearsal" | "pancake"; reference: string; amount: number; at: Date; actorId?: string; reason?: string;
   version?: number; paymentCode?: string; environment?: string;
 };
 

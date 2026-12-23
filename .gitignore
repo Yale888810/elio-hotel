@@ -31,3 +31,4 @@ pgpass.conf
 *.sqlite
 *.sqlite3
 .next-pancake/
+/.next-pancake-dynamic/

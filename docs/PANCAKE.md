@@ -1,6 +1,23 @@
 # Pancake POS trên ELIO
 
-## Chạy thử trên Windows
+## QR động Techcombank
+
+ELIO giữ phòng và tính tiền trên PostgreSQL. Khi khách yêu cầu thanh toán, server tạo một đơn Pancake POS ở trạng thái Mới với giá đã chốt cho booking. Mỗi booking có một mã đơn POS riêng. Server đọc chi tiết đơn bằng GET, kiểm tra cửa hàng, mã đơn, ghi chú và số tiền còn phải thu, rồi mở đường dẫn `payment_link` trong tab riêng. Pancake cấp QR trong trang thanh toán của họ. [Pancake Open API cho đơn hàng](https://pos.pancake.vn/developers/api/order) · [Cấu hình QR động](https://docs.pancake.biz/pos/st-f2/st-p7/st-s2?lang=vi)
+
+Worker đọc lịch sử giao dịch theo cửa hàng khoảng 5 giây một lần. ELIO chỉ xác nhận khi Techcombank báo có thành công, khớp mã đơn POS, đúng tài khoản cấu hình, đủ tiền và lượt giữ còn hiệu lực. Cặp shop và ID bản ghi POS ngăn xác nhận lặp. Giao dịch sai tiền, sai tài khoản, thiếu mã đơn hoặc đến muộn xuất hiện trong mục **Đối soát và báo cáo** của owner. Tiền chuyển sau khi QR được mở vẫn có thể về dù lượt giữ đã hết hạn. Admin xử lý khoản đó theo sao kê và ghi kết quả đối soát. [Lịch sử giao dịch Open API](https://pos.pancake.vn/developers/api/transaction)
+
+Trong lần thử ngày 23/12/2026, Techcombank báo có 2.000đ vào tài khoản nhận cấu hình sau khi chủ khách sạn quét QR của Payment Link. Lịch sử trả ID nội bộ trong `order.id` và mã ELIO trong `order.custom_id`. Mã tùy chỉnh trùng khóa dùng để đọc đơn POS và được ưu tiên khi đối soát. Sau khi kiểm tra dữ liệu thực tế và cập nhật cách đọc mã, đã chạy lại bộ đối soát hai lần trước khi lượt giữ hết hạn. Booking chuyển `PAID`, có đúng một bản ghi thanh toán và một email xác nhận cục bộ.
+
+### Nghiệm thu trên localhost với ngân hàng thật
+
+1. Cấu hình `PANCAKE_SHOP_ID`, `PANCAKE_API_KEY`, `PANCAKE_WAREHOUSE_ID` và `PANCAKE_PARTNER_CODE` trên máy. API key của shop cần quyền tạo và đọc đơn, cùng quyền đọc lịch sử. Chỉ cấp quyền cần thiết. Kho POS là kho cho phép tạo đơn. Mã tài khoản đối tác phải khớp trường `partner_code` trong báo có.
+2. Chạy `npm.cmd run pancake:local`. Lệnh chạy migration và seed trên `elio_pancake_dynamic_test`, mở web thử tại [localhost:3107](http://localhost:3107/vi) và khởi động worker. Terminal in ngày có ca thử 14:00–17:00 giá 2.000đ.
+3. Tạo lượt giữ cho ca thử, chọn Techcombank và kiểm tra trang Pancake có đúng người nhận và đúng số tiền. Chủ tài khoản thực hiện chuyển khoản thử trong ứng dụng ngân hàng. Trang ELIO sau đó tự cập nhật dựa trên báo có.
+4. Xem email mẫu trong `.local/mail-preview`. Mã nhận phòng tiếp tục được quản lý bằng quy trình xác minh khách, cấu hình PIN và kiểm tra khung giờ của ELIO.
+
+`PAYMENT_PROVIDER=pancake` dành cho môi trường tự phục vụ có HTTPS. Cấu hình shop, khóa API, kho và tài khoản nhận ở cả web và worker. Bật mở bán sau khi đã nghiệm thu. Bản local riêng dùng `pancake-test`, database test cụ thể, và chỉ cho phép tạo đơn 2.000đ.
+
+## Môi trường mô phỏng trên Windows
 
 Dùng Node 24 và PostgreSQL local. Từ thư mục dự án, mở môi trường thử bằng lệnh dưới đây. Lệnh khởi tạo dữ liệu mẫu trên database riêng `elio_pancake_preview_test`, chạy web ở cổng 3106 và mở worker cho đơn thử.
 

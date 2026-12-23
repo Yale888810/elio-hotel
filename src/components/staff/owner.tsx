@@ -184,8 +184,18 @@ export function OwnerConsole({ initial, date }: { initial: Settings; date: strin
           <dt>Công suất bán</dt><dd>{summary.occupancy === null ? "—" : summary.occupancy + "%"}</dd><dt>Thu thử nghiệm</dt><dd>{money(summary.mockCollected, "vi")}</dd>
         </dl>}
         <button type="button" className="text-link" onClick={() => void reload()}>Làm mới đối soát</button>
+        {data.pancakeOrders.length > 0 && <details>
+          <summary>Đơn Pancake gần đây</summary>
+          <ul className="staff-list">{data.pancakeOrders.map((order) => <li key={order.bookingId}>
+            <strong>{order.orderId ?? "Đang xác minh đơn POS"}</strong> · {money(order.amount, "vi")} · {
+              { HELD: "Đang giữ", PAID: "Đã thanh toán", EXPIRED: "Hết hạn", CANCELLED: "Đã hủy" }[order.booking.status]
+            }{order.booking.environment === "TEST" && " · Thử nghiệm"}
+            <small className="break-all"> · ELIO {order.bookingId}</small>
+          </li>)}</ul>
+        </details>}
         {data.review.length ? <ul className="staff-list">{data.review.map((event) => <li key={event.id}>
-          {event.transaction} · {event.reason} · {money(event.amount, "vi")}
+          {event.provider} · {event.transaction} · {event.reason} · {money(event.amount, "vi")}
+          {event.bookingId && <small className="break-all"> · ELIO {event.bookingId}</small>}
           <StaffForm label="Ghi kết quả đối soát" send={(f) => send("/api/staff/operations", {
             action: "resolve-payment-review", id: event.id, reason: field(f, "reason"),
           })}><label>Kết quả và mã tham chiếu<input name="reason" required minLength={3} /></label></StaffForm>

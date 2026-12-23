@@ -27,6 +27,8 @@ export function errorMessage(locale: Locale, code: string) {
     PIN_REUSED: ["Mã này đã được dùng. Hãy thiết lập và xác nhận một mã mới.", "This PIN has already been used. Set and verify a new code."],
     LOCK_REVOCATION_REQUIRED: ["Hãy thu hồi mã cũ trên khóa và xác nhận trước khi tiếp tục.", "Revoke the previous code on the lock and confirm before continuing."],
     PAYMENT_REVIEW: ["Giao dịch cần nhân viên đối soát.", "The payment needs staff review."],
+    PAYMENT_UNAVAILABLE: ["Chưa mở được trang thanh toán. Thử lại hoặc liên hệ ELIO.", "The payment page is unavailable. Try again or contact ELIO."],
+    PAYMENT_PENDING: ["Đơn đang chờ Pancake xác nhận. Nếu vẫn chưa có liên kết, hãy liên hệ ELIO.", "The payment order is awaiting Pancake. Contact ELIO if the link remains unavailable."],
     INVALID_INPUT: ["Vui lòng kiểm tra các thông tin đã nhập.", "Check the information you entered."],
     INVALID_START: ["Giờ nhận phòng đã qua hoặc nằm ngoài khung đặt. Hãy chọn giờ khác.", "This time has passed or is outside the booking window. Choose a different time."],
     NOT_FOUND: ["Không tìm thấy thông tin trong phiên này.", "We couldn't find these details in this session."],

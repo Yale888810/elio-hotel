@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { pancakeMode } from "@/modules/payments/pancake-checkout";
 import { Problem } from "@/lib/problem";
 import { PACKAGES, BRANCH_ID } from "@/modules/catalog/settings";
 import { DAY, localStart } from "@/modules/booking/time";
@@ -79,7 +80,7 @@ export async function previewRate(actor: Actor, { change, previewDate }: z.infer
 export async function ownerConfig(actor: Actor) {
   requireRole(actor, ["OWNER"]);
   const client = db();
-  const [branch, funds, review, vouchers, staff, surcharge] = await Promise.all([
+  const [branch, funds, review, vouchers, staff, surcharge, pancakeOrders] = await Promise.all([
     client.branch.findUniqueOrThrow({
       where: { id: BRANCH_ID },
       include: {
@@ -93,8 +94,13 @@ export async function ownerConfig(actor: Actor) {
     client.voucher.findMany({ where: { branchId: BRANCH_ID }, include: { _count: { select: { uses: true } } } }),
     client.staff.findMany({ orderBy: { username: "asc" }, select: { id: true, username: true, role: true, enabled: true } }),
     client.dateSurcharge.findMany({ where: { branchId: BRANCH_ID }, orderBy: { date: "asc" } }),
+    pancakeMode() ? client.pancakeOrder.findMany({
+      where: { booking: { branchId: BRANCH_ID } },
+      orderBy: { createdAt: "desc" }, take: 25,
+      select: { bookingId: true, orderId: true, amount: true, booking: { select: { status: true, environment: true } } },
+    }) : [],
   ]);
-  return { branch, funds, review, vouchers, staff, surcharge };
+  return { branch, funds, review, vouchers, staff, surcharge, pancakeOrders };
 }
 
 async function requireType(tx: Prisma.TransactionClient, id: string) {

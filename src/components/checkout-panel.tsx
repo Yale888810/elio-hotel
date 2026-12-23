@@ -42,6 +42,7 @@ export function CheckoutPanel({ locale, initial }: { locale: Locale; initial: Gu
   const [issue, setIssue] = useState("");
   const [network, setNetwork] = useState(false);
   const [pending, setPending] = useState(false);
+  const [paymentLink, setPaymentLink] = useState<string | null>(initial.pancake?.link ?? null);
   const [revision, setRevision] = useState(0);
   const [hiddenAccess, setHiddenAccess] = useState("");
   const [reason, setReason] = useState("");
@@ -54,6 +55,7 @@ export function CheckoutPanel({ locale, initial }: { locale: Locale; initial: Gu
   const accessKey = booking.access ? booking.version + ":" + booking.access.endsAt : "";
   const accessValidFor = booking.access ? Date.parse(booking.access.endsAt) - Date.parse(booking.serverNow) : 0;
   const access = !network && hiddenAccess !== accessKey ? booking.access : null;
+  const openPayment = paymentLink ?? booking.pancake?.link;
 
   useEffect(() => {
     if (!accessKey) return;
@@ -126,6 +128,7 @@ export function CheckoutPanel({ locale, initial }: { locale: Locale; initial: Gu
       if (!result.ok) { setIssue(errorMessage(locale, next.code ?? "")); return; }
       if (data?.action === "quote-extension") setQuote(next);
       else {
+        if (typeof next.paymentLink === "string") setPaymentLink(next.paymentLink);
         setQuote(null);
         setRevision((value) => value + 1);
       }
@@ -159,7 +162,16 @@ export function CheckoutPanel({ locale, initial }: { locale: Locale; initial: Gu
             <button className="button" onClick={() => void command("/checkout")} disabled={pending || remaining === 0}>
               {pending ? t("Đang xác nhận…", "Confirming…") : t("Mô phỏng đã thanh toán", "Simulate payment")}
             </button></>}
-          {!booking.mock && !booking.payment && !booking.simulatedWebhook && <p className="notice">{booking.manual
+          {booking.pancake && remaining > 0 && <div>
+            {booking.pancake.rehearsal && <p className="notice">{t("Đơn thử nghiệm · QR Techcombank nhận 2.000đ thật.", "Test order · Techcombank QR accepts a real ₫2,000 transfer.")}</p>}
+            {openPayment
+              ? <a className="button" href={openPayment} target="_blank" rel="noopener noreferrer">{t("Mở trang thanh toán Pancake ↗", "Open Pancake payment ↗")}</a>
+              : <button className="button" disabled={pending} onClick={() => void command("/checkout")}>
+                {pending ? t("Đang tạo liên kết…", "Preparing payment…") : t("Thanh toán Techcombank", "Pay with Techcombank")}
+              </button>}
+            <p className="notice">{t("Quay lại trang này sau khi chuyển khoản. ELIO sẽ tự cập nhật khi nhận được tiền.", "Return after transferring. ELIO will update when payment arrives.")}</p>
+          </div>}
+          {!booking.mock && !booking.payment && !booking.simulatedWebhook && !booking.pancake && <p className="notice">{booking.manual
             ? t("Nhân viên xác nhận thanh toán sau khi đối soát. Vui lòng chờ hướng dẫn.", "Staff confirm payment after reconciliation. Please wait for instructions.")
             : t("Chưa có kênh thanh toán cho lượt giữ này.", "Payment is unavailable for this hold.")}</p>}
         </>}

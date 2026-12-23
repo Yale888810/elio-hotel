@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
-  distDir: process.env.ELIO_PANCAKE_PREVIEW_DIST === "1" ? ".next-pancake" : process.env.ELIO_TEST_DIST === "1" ? ".next-e2e" : ".next",
+  distDir: process.env.ELIO_PANCAKE_DYNAMIC_DIST === "1" ? ".next-pancake-dynamic" : process.env.ELIO_PANCAKE_PREVIEW_DIST === "1" ? ".next-pancake" : process.env.ELIO_TEST_DIST === "1" ? ".next-e2e" : ".next",
   async headers() {
     const noStore = [{ key: "Cache-Control", value: "private, no-store" }];
     return [

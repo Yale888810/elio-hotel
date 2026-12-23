@@ -189,6 +189,7 @@ model Booking {
   room            Room          @relation(fields: [roomId], references: [id])
   occupancy       Occupancy?
   payments        PaymentAttempt[]
+  pancakeOrder    PancakeOrder?
 
   @@index([status, holdExpiresAt])
   @@index([guestPhone, createdAt])
@@ -401,6 +402,20 @@ model LocalMail {
   expiresAt DateTime @db.Timestamptz(3)
   @@index([emailHash, createdAt])
   @@map("local_mail")
+}
+
+model PancakeOrder {
+  bookingId   String   @id @db.Uuid
+  booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  shopId      String
+  orderId     String?
+  paymentLink String?
+  partnerCode String
+  amount      Int
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([shopId, orderId])
+  @@index([shopId, createdAt])
+  @@map("pancake_orders")
 }
 
 model PaymentEvent {

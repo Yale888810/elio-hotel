@@ -3,6 +3,7 @@ import { localMockEnabled } from "@/lib/env";
 import { guestAccess } from "@/modules/operations/access";
 import { paymentInstructions, sePayConfig } from "@/modules/payments/sepay";
 import { pancakeSandbox, sandboxInstructions, sandboxProvider } from "@/modules/payments/pancake-sandbox";
+import { pancakeCheckoutAvailable } from "@/modules/payments/pancake-checkout";
 import { bookingSummary, guestBooking } from "./holds";
 
 export async function guestView(booking: Awaited<ReturnType<typeof guestBooking>>) {
@@ -16,6 +17,10 @@ export async function guestView(booking: Awaited<ReturnType<typeof guestBooking>
     db().paymentAttempt.findFirst({ where: { bookingId: booking.id }, orderBy: { createdAt: "asc" }, select: { provider: true } }),
   ]);
   const sandbox = Boolean(pancakeSandbox() && booking.environment === "TEST");
+  const pancake = summary.status === "HELD" && pancakeCheckoutAvailable(booking);
+  const pos = pancake ? await db().pancakeOrder.findUnique({
+    where: { bookingId: booking.id }, select: { paymentLink: true },
+  }) : null;
   const payment = summary.status !== "HELD" ? null : sandbox ? await sandboxInstructions(booking)
     : paymentInstructions(booking.paymentCode, booking.amount);
   return {
@@ -24,6 +29,7 @@ export async function guestView(booking: Awaited<ReturnType<typeof guestBooking>
     policyVi: booking.policySnapshotVi, policyEn: booking.policySnapshotEn,
     simulatedPayment: receipt?.provider === "mock" || receipt?.provider === sandboxProvider,
     pancakeSandbox: sandbox,
+    pancake: pancake ? { link: pos?.paymentLink ?? null, rehearsal: booking.environment === "TEST" } : null,
     simulatedWebhook: sePayConfig()?.mode === "test",
     mock: localMockEnabled(), manual: process.env.PAYMENT_PROVIDER === "manual",
     payment,

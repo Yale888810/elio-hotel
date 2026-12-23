@@ -130,7 +130,7 @@ Build là bước xác minh mã nguồn. Khi chạy bằng npm.cmd run start, đ
 
 ## Chế độ thanh toán và nhận phòng
 
-- `PAYMENT_PROVIDER=mock` dùng cho dev trên loopback. `manual` cho nhân viên ghi nhận tiền đã kiểm tra độc lập. `disabled` khóa luồng thanh toán. `sepay` cần cấu hình tài khoản chính hoặc VA và xác nhận hợp đồng dữ liệu trước khi bật.
+- `PAYMENT_PROVIDER=mock` dùng cho dev trên loopback. `manual` cho nhân viên ghi nhận tiền đã kiểm tra độc lập. `disabled` khóa luồng thanh toán. `pancake` dùng Payment Link với QR động Techcombank và worker đối soát. Xem [hướng dẫn kiểm thử Pancake](docs/PANCAKE.md). `sepay` cần cấu hình tài khoản chính hoặc VA và xác nhận hợp đồng dữ liệu trước khi bật.
 - Bộ test `ELIO_E2E_MODE=sepay` khởi động web với `SEPAY_SIMULATION=true`, database riêng có hậu tố `_test` và thông tin ký sinh cho từng lượt chạy. Trang checkout có nhãn mô phỏng và ẩn QR. [Báo cáo nghiệm thu SePay](docs/SEPAY-ACCEPTANCE.md)
 - `LOCK_PROVIDER=disabled` chuyển khách sang nhận phòng có nhân viên hỗ trợ. Dev local có thể nhập PIN thử nghiệm từ lịch quản trị. Chế độ `mock` cho phép worker tạo PIN thử khi điều kiện nhận phòng đạt. Thiết lập PIN thật cần môi trường HTTPS đã được duyệt, `LOCK_PROVIDER=manual`, và nhân viên xác nhận đã thử mã trên đúng khóa trong khung giờ của đơn. TTLock chờ model, vùng API, gateway và nghiệm thu thiết bị.
 - Khi đổi hoặc thu hồi PIN thật, nhân viên thao tác trên khóa và xác nhận trong lịch quản trị. Mã có thể được ẩn trước để chờ thu hồi thiết bị. Nhật ký ghi người, giờ, trạng thái và phòng. Sổ dấu vân tay của PIN chặn cấp lại PIN đã từng ghi nhận. Giữ `APP_SECRET` ổn định trong một môi trường để các giá trị đã bảo vệ và sổ PIN tiếp tục hoạt động khi khởi động lại.
